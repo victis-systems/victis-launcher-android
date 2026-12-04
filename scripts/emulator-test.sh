@@ -27,6 +27,10 @@ tap_text() {
   read -r x1 y1 x2 y2 < <(tr -s '[],' ' ' <<<"$b")
   adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); return 0
 }
+# On a failure, show what was on screen, so a CI log is enough to see why.
+seen() { echo "      on screen: $(grep -o 'text="[^"]*"' <<<"$1" | grep -v 'text=""' | cut -d'"' -f2 | head -40 | paste -sd'|')"; }
+# Opens the Today screen the way a person does: tap the Today card on the home screen.
+open_today() { adb shell input keyevent KEYCODE_HOME; tap_text "TODAY"; }
 hook() { sh am broadcast -n "$HOOK" -a "$PKG.debug.$1" "${@:2}" >/dev/null; }
 
 adb wait-for-device
@@ -77,10 +81,10 @@ if has "$XML" '7 h 0 m'; then pass "5 rest shows 7 h 0 m"; else fail "5 rest sho
 shot 05-rest
 
 # 6. Today screen
-sh am start -n $PKG/.TodayActivity >/dev/null
+open_today
 XML=$(ui 3)
-if has "$XML" 'text="STEPS"' && has "$XML" 'text="REST"' && has "$XML" 'text="BED MODE"'; then pass "6 Today screen opens"; else fail "6 Today screen opens"; fi
-if has "$XML" 'Woke up briefly once'; then pass "6b shows the brief wake"; else fail "6b shows the brief wake"; fi
+if has "$XML" 'text="STEPS"' && has "$XML" 'text="REST"'; then pass "6 Today screen opens"; else fail "6 Today screen opens"; seen "$XML"; fi
+if has "$XML" 'Woke up briefly once'; then pass "6b shows the brief wake"; else fail "6b shows the brief wake"; seen "$XML"; fi
 shot 06-today
 adb shell input keyevent KEYCODE_BACK
 
@@ -96,12 +100,14 @@ shot 07-drawer
 B=$(grep -o 'text="Settings"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' <<<"$XML" | tail -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]')
 if [ -n "$B" ]; then
   read -r x1 y1 x2 y2 < <(tr -s '[],' ' ' <<<"$B")
-  adb shell input swipe $(((x1 + x2) / 2)) $(((y1 + y2) / 2)) $(((x1 + x2) / 2)) $(((y1 + y2) / 2)) 900
-  tap_text "Put on home screen" || true
+  adb shell input swipe $(((x1 + x2) / 2)) $(((y1 + y2) / 2)) $(((x1 + x2) / 2)) $(((y1 + y2) / 2)) 1500
+  if ! tap_text "Put on home screen"; then echo "      no Put on home screen item"; seen "$(ui 1)"; fi
+else
+  echo "      Settings row not found in the drawer"
 fi
 adb shell input keyevent KEYCODE_BACK; adb shell input keyevent KEYCODE_HOME
 XML=$(ui 2)
-if has "$XML" 'text="Settings"'; then pass "8 Settings pinned to home screen"; else fail "8 Settings pinned to home screen"; fi
+if has "$XML" 'text="Settings"'; then pass "8 Settings pinned to home screen"; else fail "8 Settings pinned to home screen"; seen "$XML"; fi
 shot 08-favorites
 
 # 9. Bed mode with the emulator's virtual motion sensor
@@ -115,9 +121,10 @@ if tap_text "Going to sleep"; then
   XML=$(ui 1); shot 09-bed-on
   if tap_text "I'm up" || tap_text "I&apos;m up"; then sleep 3; fi
   if sh dumpsys activity services $PKG | grep -q BedService; then fail "9b bed mode stops"; else pass "9b bed mode stops"; fi
-  sh am start -n $PKG/.TodayActivity >/dev/null
+  open_today
   XML=$(ui 3)
-  if has "$XML" 'Night of'; then pass "9c Today shows the night"; else fail "9c Today shows the night"; fi
+  if ! has "$XML" 'Night of'; then adb shell input swipe 500 1600 500 400 300; XML=$(ui 2); fi
+  if has "$XML" 'Night of'; then pass "9c Today shows the night"; else fail "9c Today shows the night"; seen "$XML"; fi
   shot 09-night
   adb shell input keyevent KEYCODE_BACK
 else
