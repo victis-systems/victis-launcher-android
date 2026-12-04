@@ -46,7 +46,9 @@ hook() { sh am broadcast -n "$HOOK" -a "$PKG.debug.$1" "${@:2}" >/dev/null; }
 hook_answer() { sh am broadcast -n "$HOOK" -a "$PKG.debug.$1" "${@:2}" | grep -o 'data="[^"]*"' | cut -d'"' -f2; }
 # Real screen events the app logged since device time $1 (ms), as 0 (off) and 1 (on).
 screen_since() { prefs | grep -oE '[0-9]{13} [01] -?[0-9]+' | awk -v t="$1" '$1 >= t { printf "%s", $2 }'; }
-notes() { sh dumpsys notification --noredact | grep -A40 "pkg=$PKG" ; }
+notes() { sh dumpsys notification --noredact; }
+# Scrolls through the Today screen and prints all the text it saw.
+today_text() { local all x; open_today; all=$(ui 3); for _ in 1 2 3 4 5; do scroll_down; x=$(ui 1); all="$all$x"; done; echo "$all"; }
 service_up() { sh dumpsys activity services $PKG | grep -q "$1"; }
 wake_up() { adb shell input keyevent KEYCODE_WAKEUP; sleep 1; adb shell wm dismiss-keyguard >/dev/null 2>&1; sleep 1; }
 
@@ -159,15 +161,16 @@ GOT=$(screen_since $T0)
 if has "$GOT" "01"; then pass "11 logs the real screen going off and on"; else fail "11 logs the real screen going off and on (got '$GOT')"; fi
 
 # 12. Usage access: the Today screen offers it, and stops offering once it's given
-open_today; XML=$(ui 3)
+XML=$(today_text)
 if has "$XML" 'text="Give Usage access"'; then pass "12 Today offers Usage access"; else fail "12 Today offers Usage access"; seen "$XML"; fi
 adb shell input keyevent KEYCODE_BACK
 sh appops set $PKG GET_USAGE_STATS allow >/dev/null 2>&1
-open_today; XML=$(ui 3)
+XML=$(today_text)
 if has "$XML" 'text="Give Usage access"'; then fail "12b Usage access button goes away once given"; seen "$XML"; else pass "12b Usage access button goes away once given"; fi
 if has "$XML" 'text="REST"'; then pass "12c rest still shows with the phone's usage record"; else fail "12c rest still shows with the phone's usage record"; seen "$XML"; fi
 
 # 13. Count steps all day: the switch starts the counter and its notification
+adb shell input keyevent KEYCODE_BACK; open_today; XML=$(ui 3)
 for _ in 1 2 3 4 5; do has "$XML" 'text="Count steps all day"' && break; scroll_down; XML=$(ui 2); done
 if tap_text "Count steps all day"; then
   sleep 3
