@@ -1,0 +1,19 @@
+Device Android SDK 36
+PASS  1 installs
+PASS  2 has no INTERNET permission
+PASS  2b asks only for the expected permissions
+PASS  3 home screen shows Today and All apps
+PASS  4 counts 3,500 steps
+PASS  4b handles a restart (3,700 steps)
+PASS  5 rest shows 7 h 0 m
+PASS  6 Today screen opens
+PASS  6b shows the brief wake
+PASS  7 All apps opens
+PASS  7b search finds Settings
+PASS  8 Settings pinned to home screen
+PASS  9 bed mode starts
+PASS  9b bed mode stops
+PASS  9c Today shows the night
+PASS  10 no crashes
+
+All checks passed.
