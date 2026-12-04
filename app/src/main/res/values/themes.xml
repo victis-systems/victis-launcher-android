@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shows the phone's own wallpaper behind the home screen. System font only. -->
+    <style name="Home" parent="@android:style/Theme.Material.Wallpaper.NoTitleBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:colorAccent">#2EC4B6</item>
+    </style>
+    <style name="Today" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#06080A</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:colorAccent">#2EC4B6</item>
+    </style>
+</resources>

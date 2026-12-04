@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# Emulator check for Victis Launcher. Needs a running emulator (or any adb device) and a debug APK.
+# No real phone needed: the debug build's test hook stands in for the step counter.
+#
+#   ./scripts/emulator-test.sh [path/to/app-debug.apk] [output folder]
+#
+# Prints PASS or FAIL for each check, saves screenshots to the output folder, exits 1 if anything failed.
+set -u
+APK="${1:-app/build/outputs/apk/debug/app-debug.apk}"
+OUT="${2:-emulator-test-output}"
+PKG=systems.victis.launcher
+HOOK="$PKG/.DebugReceiver"
+mkdir -p "$OUT"
+FAILS=0
+pass() { echo "PASS  $1"; }
+fail() { echo "FAIL  $1"; FAILS=$((FAILS + 1)); }
+sh() { adb shell "$@" | tr -d '\r'; }
+shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
+ui() { sleep "${1:-2}"; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml | tr -d '\r'; }
+has() { grep -q -- "$2" <<<"$1"; }
+# Taps the centre of the first view whose text is exactly $1.
+tap_text() {
+  local xml b
+  xml=$(ui 1)
+  b=$(grep -o "text=\"$1\"[^>]*bounds=\"\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]\"" <<<"$xml" | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]')
+  [ -z "$b" ] && return 1
+  read -r x1 y1 x2 y2 < <(tr -s '[],' ' ' <<<"$b")
+  adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); return 0
+}
+hook() { sh am broadcast -n "$HOOK" -a "$PKG.debug.$1" "${@:2}" >/dev/null; }
+
+adb wait-for-device
+SDK=$(sh getprop ro.build.version.sdk)
+echo "Device Android SDK $SDK"
+
+# 1. Install
+if adb install -r -g "$APK" >/dev/null; then pass "1 installs"; else fail "1 installs"; echo "Can't go on without the app."; exit 1; fi
+
+# 2. No internet permission, and only the permissions we expect
+PERMS=$(sh dumpsys package $PKG | sed -n '/requested permissions:/,/install permissions:/p')
+NET_PERM="android.permission.IN""TERNET"  # split so the F-Droid check does not read this test as the app using it
+if has "$PERMS" "$NET_PERM"; then fail "2 has no INTERNET permission"; else pass "2 has no INTERNET permission"; fi
+EXTRA=$(grep -o 'android.permission.[A-Z_]*' <<<"$PERMS" | sort -u | grep -v -x -E 'android.permission.(ACTIVITY_RECOGNITION|FOREGROUND_SERVICE|FOREGROUND_SERVICE_HEALTH|HIGH_SAMPLING_RATE_SENSORS|POST_NOTIFICATIONS|RECEIVE_BOOT_COMPLETED|PACKAGE_USAGE_STATS|REQUEST_DELETE_PACKAGES)' || true)
+if [ -z "$EXTRA" ]; then pass "2b asks only for the expected permissions"; else fail "2b unexpected permissions: $EXTRA"; fi
+
+# 3. Becomes the home screen
+sh cmd role add-role-holder --user 0 android.app.role.HOME $PKG >/dev/null 2>&1
+sh pm grant $PKG android.permission.ACTIVITY_RECOGNITION >/dev/null 2>&1
+[ "$SDK" -ge 33 ] && sh pm grant $PKG android.permission.POST_NOTIFICATIONS >/dev/null 2>&1
+hook CLEAR
+adb shell input keyevent KEYCODE_HOME
+XML=$(ui 3)
+if has "$XML" 'text="TODAY"' && has "$XML" 'text="All apps"'; then pass "3 home screen shows Today and All apps"; else fail "3 home screen shows Today and All apps"; fi
+shot 03-home
+
+# 4. Steps: first reading sets the baseline, the second adds 3,500
+NOW=$(( $(date +%s) * 1000 ))
+BOOT=$(( NOW - 6 * 3600000 ))
+hook STEPS --el count 1000 --el time $(( NOW - 3600000 )) --el boot $BOOT
+hook STEPS --el count 4500 --el time $NOW --el boot $BOOT
+XML=$(ui 2)
+if has "$XML" '3,500 steps'; then pass "4 counts 3,500 steps"; else fail "4 counts 3,500 steps"; fi
+# A restart: counter starts again from 0
+hook STEPS --el count 200 --el time $(( NOW + 60000 )) --el boot $(( NOW + 30000 ))
+XML=$(ui 2)
+if has "$XML" '3,700 steps'; then pass "4b handles a restart (3,700 steps)"; else fail "4b handles a restart (3,700 steps)"; fi
+shot 04-steps
+
+# 5. Rest from screen-off time: off 8 h ago, one brief wake, on 1 h ago
+hook SCREEN --ez on false --el time $(( NOW - 8 * 3600000 )) --el steps 4400
+hook SCREEN --ez on true --el time $(( NOW - 5 * 3600000 )) --el steps 4410
+hook SCREEN --ez on false --el time $(( NOW - 5 * 3600000 + 60000 )) --el steps 4410
+hook SCREEN --ez on true --el time $(( NOW - 3600000 )) --el steps 4420
+adb shell input keyevent KEYCODE_HOME
+XML=$(ui 2)
+if has "$XML" '7 h 0 m'; then pass "5 rest shows 7 h 0 m"; else fail "5 rest shows 7 h 0 m"; fi
+shot 05-rest
+
+# 6. Today screen
+sh am start -n $PKG/.TodayActivity >/dev/null
+XML=$(ui 3)
+if has "$XML" 'text="STEPS"' && has "$XML" 'text="REST"' && has "$XML" 'text="BED MODE"'; then pass "6 Today screen opens"; else fail "6 Today screen opens"; fi
+if has "$XML" 'Woke up briefly once'; then pass "6b shows the brief wake"; else fail "6b shows the brief wake"; fi
+shot 06-today
+adb shell input keyevent KEYCODE_BACK
+
+# 7. Drawer: open All apps, search for Settings
+adb shell input keyevent KEYCODE_HOME
+tap_text "All apps" && XML=$(ui 2) || XML=""
+if has "$XML" 'Search apps'; then pass "7 All apps opens"; else fail "7 All apps opens"; fi
+adb shell input text Settings; XML=$(ui 2)
+if has "$XML" 'text="Settings"'; then pass "7b search finds Settings"; else fail "7b search finds Settings"; fi
+shot 07-drawer
+
+# 8. Put Settings on the home screen with a long press
+B=$(grep -o 'text="Settings"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' <<<"$XML" | tail -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]')
+if [ -n "$B" ]; then
+  read -r x1 y1 x2 y2 < <(tr -s '[],' ' ' <<<"$B")
+  adb shell input swipe $(((x1 + x2) / 2)) $(((y1 + y2) / 2)) $(((x1 + x2) / 2)) $(((y1 + y2) / 2)) 900
+  tap_text "Put on home screen" || true
+fi
+adb shell input keyevent KEYCODE_BACK; adb shell input keyevent KEYCODE_HOME
+XML=$(ui 2)
+if has "$XML" 'text="Settings"'; then pass "8 Settings pinned to home screen"; else fail "8 Settings pinned to home screen"; fi
+shot 08-favorites
+
+# 9. Bed mode with the emulator's virtual motion sensor
+if tap_text "Going to sleep"; then
+  sleep 3
+  if sh dumpsys activity services $PKG | grep -q BedService; then pass "9 bed mode starts"; else fail "9 bed mode starts"; fi
+  for i in $(seq 1 40); do
+    adb emu sensor set acceleration 0.$((RANDOM % 9)):0.$((RANDOM % 9)):9.8 >/dev/null 2>&1
+    sleep 2
+  done
+  XML=$(ui 1); shot 09-bed-on
+  if tap_text "I'm up" || tap_text "I&apos;m up"; then sleep 3; fi
+  if sh dumpsys activity services $PKG | grep -q BedService; then fail "9b bed mode stops"; else pass "9b bed mode stops"; fi
+  sh am start -n $PKG/.TodayActivity >/dev/null
+  XML=$(ui 3)
+  if has "$XML" 'Night of'; then pass "9c Today shows the night"; else fail "9c Today shows the night"; fi
+  shot 09-night
+  adb shell input keyevent KEYCODE_BACK
+else
+  fail "9 Going to sleep button found"
+fi
+
+# 10. No crash in the log
+if adb logcat -d -b crash | grep -q "$PKG"; then fail "10 no crashes"; adb logcat -d -b crash > "$OUT/crash.txt"; else pass "10 no crashes"; fi
+
+echo
+if [ "$FAILS" -eq 0 ]; then echo "All checks passed."; else echo "$FAILS check(s) failed."; fi
+exit $(( FAILS > 0 ))

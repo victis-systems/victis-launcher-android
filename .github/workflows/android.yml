@@ -1,0 +1,63 @@
+# Builds the debug APK, runs the logic tests, checks the app asks for no internet permission,
+# then runs the emulator check (scripts/emulator-test.sh) on an Android emulator.
+# Nothing here signs, uploads or uses any secret.
+name: Android build and emulator check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build and test
+        run: ./gradlew --no-daemon assembleDebug testDebugUnitTest
+
+      - name: No internet permission
+        run: |
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
+          "$AAPT2" dump permissions app/build/outputs/apk/debug/app-debug.apk | tee permissions.txt
+          if grep -q "android.permission.IN""TERNET" permissions.txt; then echo "::error::The app asks for INTERNET"; exit 1; fi
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Emulator check
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          disable-animations: true
+          script: ./scripts/emulator-test.sh app/build/outputs/apk/debug/app-debug.apk emulator-test-output
+
+      - name: Save screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-test-output
+          path: emulator-test-output/
+          if-no-files-found: ignore

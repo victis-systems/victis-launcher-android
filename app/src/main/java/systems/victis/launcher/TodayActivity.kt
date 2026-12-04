@@ -1,0 +1,253 @@
+package systems.victis.launcher
+
+import android.app.Activity
+import android.app.TimePickerDialog
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.text.InputType
+import android.text.format.DateFormat
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+import systems.victis.launcher.core.Days
+import systems.victis.launcher.core.MotionNight
+import java.text.NumberFormat
+import java.time.Instant
+import java.time.ZoneId
+
+/** Tap the Today card: steps, rest and bed mode in more detail, and the settings. */
+class TodayActivity : Activity() {
+
+    companion object {
+        private const val REQ_SAVE = 10
+        private const val REQ_LOAD = 11
+        private const val REQ_NOTES = 12
+    }
+
+    private lateinit var store: Store
+    private lateinit var column: LinearLayout
+    private val number = NumberFormat.getIntegerInstance()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        store = Store(this)
+        val pad = Ui.dp(this, 20f)
+        column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(Color.rgb(0x06, 0x08, 0x0A))
+            addView(column)
+            setOnApplyWindowInsetsListener { _, insets ->
+                val bars = insets.getInsets(WindowInsets.Type.systemBars())
+                column.setPadding(pad, pad + bars.top, pad, pad + bars.bottom)
+                insets
+            }
+        }
+        setContentView(scroll)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        StepReader.readOnce(this) { build() }
+        build()
+    }
+
+    private fun gap() = Ui.dp(this, 16f)
+
+    private fun heading(text: String) = column.addView(Ui.text(this, 13f, Ui.ACCENT, bold = true).apply { this.text = text }, Ui.lp(top = gap() * 2))
+
+    private fun line(text: String, size: Float = 16f, color: Int = Ui.TEXT) =
+        column.addView(Ui.text(this, size, color).apply { this.text = text }, Ui.lp(top = Ui.dp(this, 6f)))
+
+    private fun build() {
+        column.removeAllViews()
+        val zone = ZoneId.systemDefault()
+        val now = System.currentTimeMillis()
+        val ledger = store.ledger()
+        val todayKey = Days.key(now, zone)
+        val steps = ledger.steps(todayKey)
+
+        // ---- Steps
+        column.addView(Ui.text(this, 28f, bold = true).apply { text = getString(R.string.today) })
+        heading(getString(R.string.steps))
+        if (!StepReader.hasSensor(this)) line(getString(R.string.no_step_sensor_more), color = Ui.MUTED)
+        else if (!StepReader.hasPermission(this)) {
+            line(getString(R.string.steps_off_more), color = Ui.MUTED)
+            column.addView(Ui.button(this, getString(R.string.setup_steps_button), filled = true) {
+                requestPermissions(arrayOf(android.Manifest.permission.ACTIVITY_RECOGNITION), 1)
+            }, Ui.lp(LinearLayout.LayoutParams.WRAP_CONTENT, top = gap()))
+        } else {
+            line(getString(R.string.steps_count, number.format(steps)), 26f)
+            val km = steps * store.strideCm / 100_000.0
+            line(getString(R.string.distance, km, km * 0.621371), color = Ui.MUTED)
+            if (store.countAllDay) line(getString(R.string.active_minutes, ledger.activeMinutes[todayKey] ?: 0), color = Ui.MUTED)
+            val days = Days.lastDays(now, zone, 7)
+            column.addView(BarsView(this).apply {
+                values = days.map { ledger.steps(it).toFloat() }
+                labels = days.map { Fmt.dayShort(it) }
+                goal = store.stepGoal.toFloat()
+            }, Ui.lp(h = Ui.dp(this, 140f), top = gap()))
+            val week = days.sumOf { ledger.steps(it) }
+            line(getString(R.string.week_avg, number.format(week / 7)), color = Ui.MUTED)
+        }
+
+        // ---- Rest
+        heading(getString(R.string.rest))
+        val rest = Rest.latest(this, now)
+        if (rest == null) line(getString(R.string.rest_none), color = Ui.MUTED)
+        else {
+            line(getString(R.string.rest_line, Fmt.time(this, rest.startMs), Fmt.time(this, rest.endMs), Ui.hoursMinutes(this, rest.minutes)), 20f)
+            if (rest.briefWakes > 0) line(resources.getQuantityString(R.plurals.brief_wakes, rest.briefWakes, rest.briefWakes), color = Ui.MUTED)
+            line(getString(if (rest.edited) R.string.rest_you_set else R.string.rest_estimated), 14f, Ui.MUTED)
+            column.addView(Ui.button(this, getString(R.string.rest_fix)) { fixRest(rest.startMs, rest.endMs) },
+                Ui.lp(LinearLayout.LayoutParams.WRAP_CONTENT, top = Ui.dp(this, 10f)))
+        }
+        val restDays = Days.lastDays(now, zone, 7)
+        val rests = store.rests()
+        column.addView(BarsView(this).apply {
+            values = restDays.map { d -> rests.filter { Days.key(it.endMs, zone) == d }.sumOf { (it.endMs - it.startMs) / 60_000 } / 60f }
+            labels = restDays.map { Fmt.dayShort(it) }
+        }, Ui.lp(h = Ui.dp(this, 110f), top = gap()))
+        if (!Rest.hasUsageAccess(this)) {
+            line(getString(R.string.usage_explain), 14f, Ui.MUTED)
+            column.addView(Ui.button(this, getString(R.string.usage_button)) {
+                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            }, Ui.lp(LinearLayout.LayoutParams.WRAP_CONTENT, top = Ui.dp(this, 10f)))
+        }
+
+        // ---- Bed mode
+        heading(getString(R.string.bed_mode))
+        line(getString(R.string.bed_explain), 14f, Ui.MUTED)
+        val night = store.nights().lastOrNull()
+        if (night != null) {
+            val s = MotionNight.restore(night.first, night.second).summary()
+            line(getString(R.string.night_of, Fmt.dayLong(night.first), Ui.hoursMinutes(this, s.totalMinutes.toLong())))
+            column.addView(NightView(this).apply { minutes = night.second }, Ui.lp(h = Ui.dp(this, 48f), top = Ui.dp(this, 8f)))
+            line(getString(R.string.night_split, Ui.hoursMinutes(this, s.stillMinutes.toLong()), Ui.hoursMinutes(this, s.lightMinutes.toLong()), Ui.hoursMinutes(this, s.restlessMinutes.toLong())), 14f, Ui.MUTED)
+            if (s.settledAfter >= 0) line(getString(R.string.night_settled, s.settledAfter, s.restlessSpells), 14f, Ui.MUTED)
+        }
+
+        // ---- Settings
+        heading(getString(R.string.settings))
+        numberSetting(getString(R.string.goal_setting), store.stepGoal) { store.stepGoal = it }
+        numberSetting(getString(R.string.stride_setting), store.strideCm) { store.strideCm = it }
+        switchSetting(getString(R.string.all_day_setting), getString(R.string.all_day_explain), store.countAllDay) { on ->
+            store.countAllDay = on
+            if (on) { askNotifications(); StepService.start(this) } else { StepService.stop(this); store.moveReminders = false }
+            build()
+        }
+        if (store.countAllDay) {
+            switchSetting(getString(R.string.move_setting), getString(R.string.move_explain, hourText(store.remindFromHour), hourText(store.remindToHour)), store.moveReminders) { on ->
+                store.moveReminders = on
+                if (on) askNotifications()
+            }
+        }
+
+        // ---- Your data
+        heading(getString(R.string.your_data))
+        line(getString(R.string.privacy_line), 14f, Ui.MUTED)
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row.addView(Ui.button(this, getString(R.string.backup_save)) { saveBackup() })
+        row.addView(Ui.button(this, getString(R.string.backup_load)) { loadBackup() },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = gap() })
+        column.addView(row, Ui.lp(top = gap()))
+        line(getString(R.string.sensors_hint), 13f, Ui.MUTED)
+    }
+
+    private fun hourText(h: Int): String = Fmt.time(this, java.time.LocalDate.now().atTime(h, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+
+    private fun numberSetting(label: String, value: Int, save: (Int) -> Unit) {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        row.addView(Ui.text(this, 16f).apply { text = label }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val edit = EditText(this).apply {
+            setText(value.toString())
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setTextColor(Ui.TEXT)
+            minWidth = Ui.dp(this@TodayActivity, 96f)
+            setOnFocusChangeListener { v, has -> if (!has) (v as EditText).text.toString().toIntOrNull()?.let(save) }
+            setOnEditorActionListener { v, _, _ -> v.text.toString().toIntOrNull()?.let(save); v.clearFocus(); false }
+        }
+        row.addView(edit)
+        column.addView(row, Ui.lp(top = Ui.dp(this, 8f)))
+    }
+
+    private fun switchSetting(label: String, explain: String, on: Boolean, change: (Boolean) -> Unit) {
+        column.addView(Switch(this).apply {
+            text = label
+            textSize = 16f
+            setTextColor(Ui.TEXT)
+            isChecked = on
+            minHeight = Ui.dp(this@TodayActivity, 48f)
+            setOnCheckedChangeListener { _, checked -> change(checked) }
+        }, Ui.lp(top = Ui.dp(this, 8f)))
+        line(explain, 14f, Ui.MUTED)
+    }
+
+    private fun askNotifications() {
+        if (Build.VERSION.SDK_INT >= 33 && !Notes.canPost(this)) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQ_NOTES)
+        }
+    }
+
+    /** Lets the person set the start and end of the last rest. */
+    private fun fixRest(startMs: Long, endMs: Long) {
+        val zone = ZoneId.systemDefault()
+        val is24 = DateFormat.is24HourFormat(this)
+        val start = Instant.ofEpochMilli(startMs).atZone(zone)
+        val end = Instant.ofEpochMilli(endMs).atZone(zone)
+        TimePickerDialog(this, { _, sh, sm ->
+            TimePickerDialog(this, { _, eh, em ->
+                var newEnd = end.withHour(eh).withMinute(em)
+                var newStart = end.withHour(sh).withMinute(sm)
+                // A start later than the end means the rest began the day before.
+                if (!newStart.isBefore(newEnd)) newStart = newStart.minusDays(1)
+                if (newEnd.toInstant().toEpochMilli() > System.currentTimeMillis()) newEnd = newEnd.minusDays(1).also { newStart = newStart.minusDays(1) }
+                store.saveRest(newStart.toInstant().toEpochMilli(), newEnd.toInstant().toEpochMilli(), edited = true)
+                build()
+            }, end.hour, end.minute, is24).apply { setTitle(R.string.rest_woke) }.show()
+        }, start.hour, start.minute, is24).apply { setTitle(R.string.rest_lay_down) }.show()
+    }
+
+    private fun saveBackup() {
+        @Suppress("DEPRECATION")
+        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TITLE, "victis-launcher-backup-${Days.key(System.currentTimeMillis(), ZoneId.systemDefault())}.txt")
+        }, REQ_SAVE)
+    }
+
+    private fun loadBackup() {
+        @Suppress("DEPRECATION")
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "text/plain"
+        }, REQ_LOAD)
+    }
+
+    @Deprecated("Framework callback")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        val uri: Uri = data?.data ?: return
+        if (resultCode != RESULT_OK) return
+        val ok = try {
+            when (requestCode) {
+                REQ_SAVE -> contentResolver.openOutputStream(uri, "wt")?.use { Backup.write(store, it) } != null
+                REQ_LOAD -> contentResolver.openInputStream(uri)?.use { Backup.read(store, it) } == true
+                else -> return
+            }
+        } catch (_: Exception) { false }
+        Toast.makeText(this, if (ok) R.string.backup_done else R.string.backup_failed, Toast.LENGTH_LONG).show()
+        build()
+    }
+
+    @Deprecated("Framework callback")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) = build()
+}

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Victis Launcher</string>
+
+    <!-- Home screen -->
+    <string name="today">TODAY</string>
+    <string name="steps_count">%1$s steps</string>
+    <string name="steps_goal">of %1$s</string>
+    <string name="steps_off">Step counting is off</string>
+    <string name="steps_off_more">Turn on Physical activity to count your steps. Nothing leaves your phone.</string>
+    <string name="no_step_sensor">No step counter</string>
+    <string name="no_step_sensor_more">This phone doesn\'t have a step counter, so steps can\'t be counted.</string>
+    <string name="rest_none">Your last rest shows here after your first night.</string>
+    <string name="rest_line">Rest %1$s to %2$s · %3$s</string>
+    <string name="h_m">%1$d h %2$d m</string>
+    <string name="bed_start">Going to sleep</string>
+    <string name="bed_stop">I\'m up</string>
+    <string name="all_apps">All apps</string>
+    <string name="search_apps">Search apps</string>
+    <string name="favorites_empty">Press and hold an app in All apps to put it here.</string>
+    <string name="work_app">%1$s (work)</string>
+    <string name="setup_home">Make Victis Launcher your home screen so it can count your day.</string>
+    <string name="setup_home_button">Make it my home screen</string>
+    <string name="setup_steps">Count your steps? The phone\'s own step counter does it. Your steps stay on your phone.</string>
+    <string name="setup_steps_button">Count my steps</string>
+
+    <!-- App menu -->
+    <string name="menu_pin">Put on home screen</string>
+    <string name="menu_unpin">Take off home screen</string>
+    <string name="menu_move_up">Move up</string>
+    <string name="menu_info">App info</string>
+    <string name="menu_uninstall">Uninstall</string>
+
+    <!-- Today screen -->
+    <string name="steps">STEPS</string>
+    <string name="distance">About %1$.1f km (%2$.1f miles)</string>
+    <string name="active_minutes">%1$d minutes of brisk walking</string>
+    <string name="week_avg">%1$s steps a day this week</string>
+    <string name="rest">REST</string>
+    <string name="rest_estimated">Worked out from when your screen was off. Fix it if it\'s wrong.</string>
+    <string name="rest_you_set">You set these times.</string>
+    <string name="rest_fix">Fix the times</string>
+    <string name="rest_lay_down">When did you lie down?</string>
+    <string name="rest_woke">When did you get up?</string>
+    <plurals name="brief_wakes">
+        <item quantity="one">Woke up briefly once</item>
+        <item quantity="other">Woke up briefly %1$d times</item>
+    </plurals>
+    <string name="usage_explain">Optional: give Usage access and the rest estimate also works after the phone restarts. It only reads when the screen went on and off.</string>
+    <string name="usage_button">Give Usage access</string>
+    <string name="bed_mode">BED MODE</string>
+    <string name="bed_explain">Tap Going to sleep and leave the phone on your bed. Its motion sensor notes how much you move each minute. In the morning tap I\'m up.</string>
+    <string name="night_of">Night of %1$s · %2$s</string>
+    <string name="night_split">Still %1$s · Light movement %2$s · Restless %3$s</string>
+    <string name="night_settled">Settled after %1$d minutes · %2$d restless spells</string>
+    <string name="settings">SETTINGS</string>
+    <string name="goal_setting">Daily step goal</string>
+    <string name="stride_setting">Step length (cm)</string>
+    <string name="all_day_setting">Count steps all day</string>
+    <string name="all_day_explain">Catches steps minute by minute for brisk walking time and move reminders. Shows a small notification while it\'s on. Uses a little more battery.</string>
+    <string name="move_setting">Move reminders</string>
+    <string name="move_explain">A nudge after an hour without walking, between %1$s and %2$s.</string>
+    <string name="your_data">YOUR DATA</string>
+    <string name="privacy_line">Victis Launcher has no internet permission. Everything stays on this phone.</string>
+    <string name="backup_save">Save a backup</string>
+    <string name="backup_load">Load a backup</string>
+    <string name="backup_done">Done</string>
+    <string name="backup_failed">That didn\'t work. Is it a Victis Launcher backup file?</string>
+    <string name="sensors_hint">On GrapheneOS, bed mode needs the Sensors permission: Settings, Apps, Victis Launcher, Permissions, Sensors.</string>
+
+    <!-- Notifications -->
+    <string name="ch_counting">Counting steps all day</string>
+    <string name="ch_bed">Bed mode</string>
+    <string name="ch_move">Move reminders</string>
+    <string name="counting_title">Counting your steps</string>
+    <string name="counting_text">Your steps stay on your phone.</string>
+    <string name="bed_title">Bed mode is on</string>
+    <string name="bed_text">Leave the phone on your bed. Tap I\'m up in the morning.</string>
+    <string name="move_title">Time to move</string>
+    <string name="move_text">You\'ve been still for an hour. A short walk helps.</string>
+    <string name="sensors_off_title">Bed mode couldn\'t start</string>
+    <string name="sensors_off_text">The motion sensor isn\'t answering. Check that Sensors is allowed for Victis Launcher.</string>
+</resources>

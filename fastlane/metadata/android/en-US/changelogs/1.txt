@@ -1,0 +1,1 @@
+First release: home screen with your apps and search, step counting with a daily goal, rest worked out from screen-off time, bed mode, move reminders, and backups to a file.
