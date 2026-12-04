@@ -31,6 +31,8 @@ class TodayActivity : Activity() {
         private const val REQ_SAVE = 10
         private const val REQ_LOAD = 11
         private const val REQ_NOTES = 12
+        /** A bed-mode night that started within this long goes at the top of Today. */
+        private const val FRESH_NIGHT_MS = 20 * 60 * 60 * 1000L
     }
 
     private lateinit var store: Store
@@ -67,6 +69,15 @@ class TodayActivity : Activity() {
     private fun line(text: String, size: Float = 16f, color: Int = Ui.TEXT) =
         column.addView(Ui.text(this, size, color).apply { this.text = text }, Ui.lp(top = Ui.dp(this, 6f)))
 
+    /** One bed-mode night: its length, the minute-by-minute strip, and how settled it was. */
+    private fun nightLines(night: Pair<Long, String>) {
+        val s = MotionNight.restore(night.first, night.second).summary()
+        line(getString(R.string.night_of, Fmt.dayLong(night.first), Ui.hoursMinutes(this, s.totalMinutes.toLong())))
+        column.addView(NightView(this).apply { minutes = night.second }, Ui.lp(h = Ui.dp(this, 48f), top = Ui.dp(this, 8f)))
+        line(getString(R.string.night_split, Ui.hoursMinutes(this, s.stillMinutes.toLong()), Ui.hoursMinutes(this, s.lightMinutes.toLong()), Ui.hoursMinutes(this, s.restlessMinutes.toLong())), 14f, Ui.MUTED)
+        if (s.settledAfter >= 0) line(getString(R.string.night_settled, s.settledAfter, s.restlessSpells), 14f, Ui.MUTED)
+    }
+
     private fun build() {
         column.removeAllViews()
         val zone = ZoneId.systemDefault()
@@ -75,8 +86,18 @@ class TodayActivity : Activity() {
         val todayKey = Days.key(now, zone)
         val steps = ledger.steps(todayKey)
 
-        // ---- Steps
+        // A bed-mode night that just ended is what someone wants to see on waking, so it goes first.
+        // Older nights stay in the Bed mode section further down.
+        val night = store.nights().lastOrNull()
+        val freshNight = night != null && now - night.first < FRESH_NIGHT_MS
+
         column.addView(Ui.text(this, 28f, bold = true).apply { text = getString(R.string.today) })
+        if (freshNight) {
+            heading(getString(R.string.bed_mode))
+            nightLines(night!!)
+        }
+
+        // ---- Steps
         heading(getString(R.string.steps))
         if (!StepReader.hasSensor(this)) line(getString(R.string.no_step_sensor_more), color = Ui.MUTED)
         else if (!StepReader.hasPermission(this)) {
@@ -126,14 +147,7 @@ class TodayActivity : Activity() {
         // ---- Bed mode
         heading(getString(R.string.bed_mode))
         line(getString(R.string.bed_explain), 14f, Ui.MUTED)
-        val night = store.nights().lastOrNull()
-        if (night != null) {
-            val s = MotionNight.restore(night.first, night.second).summary()
-            line(getString(R.string.night_of, Fmt.dayLong(night.first), Ui.hoursMinutes(this, s.totalMinutes.toLong())))
-            column.addView(NightView(this).apply { minutes = night.second }, Ui.lp(h = Ui.dp(this, 48f), top = Ui.dp(this, 8f)))
-            line(getString(R.string.night_split, Ui.hoursMinutes(this, s.stillMinutes.toLong()), Ui.hoursMinutes(this, s.lightMinutes.toLong()), Ui.hoursMinutes(this, s.restlessMinutes.toLong())), 14f, Ui.MUTED)
-            if (s.settledAfter >= 0) line(getString(R.string.night_settled, s.settledAfter, s.restlessSpells), 14f, Ui.MUTED)
-        }
+        if (night != null && !freshNight) nightLines(night)
 
         // ---- Settings
         heading(getString(R.string.settings))
