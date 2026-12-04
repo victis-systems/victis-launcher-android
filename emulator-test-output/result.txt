@@ -10,6 +10,7 @@ PASS  6 Today screen opens
 PASS  6b shows the brief wake
 PASS  7 All apps opens
 PASS  7b search finds Settings
+      saved home screen apps: com.android.settings/com.android.settings.Settings/0
 PASS  8 Settings pinned to home screen
 PASS  9 bed mode starts
 PASS  9b bed mode stops
