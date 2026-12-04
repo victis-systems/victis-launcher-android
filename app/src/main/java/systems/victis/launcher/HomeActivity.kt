@@ -192,7 +192,7 @@ class HomeActivity : Activity() {
         // All apps.
         drawer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.argb(0xF2, 0x06, 0x08, 0x0A))
+            setBackgroundColor(Color.rgb(0x06, 0x08, 0x0A))
             visibility = View.GONE
             isClickable = true
         }
