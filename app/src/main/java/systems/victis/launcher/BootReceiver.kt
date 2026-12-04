@@ -14,7 +14,7 @@ class BootReceiver : BroadcastReceiver() {
         if (store.countAllDay) StepService.start(context)
         val bed = store.bedStartMs
         if (bed > 0 && System.currentTimeMillis() - bed < 12 * 60 * 60_000L) {
-            context.startForegroundService(Intent(context, BedService::class.java))
+            BedService.launch(context)
         } else if (bed > 0) store.bedStartMs = 0
     }
 }

@@ -26,8 +26,13 @@ class BedService : Service(), SensorEventListener {
         private const val SAMPLE_US = 200_000 // 5 readings a second
         private const val BATCH_US = 60 * 1_000_000
         private const val SAVE_EVERY_MS = 10 * 60_000L
-        /** No readings by now means sensors are switched off for this app (GrapheneOS can do that). */
-        private const val NO_DATA_MS = 20_000L
+        /**
+         * No readings by now means sensors are switched off for this app (GrapheneOS can do that).
+         * A phone with a sensor chip may hold readings for up to a minute (BATCH_US) before handing
+         * them over, so this waits past that; [FLUSH_MS] asks the chip for what it holds sooner.
+         */
+        private const val NO_DATA_MS = 75_000L
+        private const val FLUSH_MS = 10_000L
         /** Bed mode turns itself off after this long. */
         private const val MAX_NIGHT_MS = 16 * 60 * 60_000L
 
@@ -35,9 +40,14 @@ class BedService : Service(), SensorEventListener {
             private set
 
         fun start(context: Context) {
-            Store(context).bedStartMs = System.currentTimeMillis()
-            context.startForegroundService(Intent(context, BedService::class.java))
+            val store = Store(context)
+            store.bedStartMs = System.currentTimeMillis()
+            if (!launch(context)) store.bedStartMs = 0
         }
+
+        /** Starts the service. False if Android refused (it throws when started from the background). */
+        fun launch(context: Context): Boolean =
+            try { context.startForegroundService(Intent(context, BedService::class.java)); true } catch (_: RuntimeException) { false }
 
         fun stop(context: Context) {
             context.stopService(Intent(context, BedService::class.java))
@@ -56,6 +66,8 @@ class BedService : Service(), SensorEventListener {
             handler.postDelayed(this, SAVE_EVERY_MS)
         }
     }
+
+    private val flushEarly = Runnable { sensorManager?.flush(this) }
 
     private val sensorCheck = Runnable {
         if ((night?.samples ?: 0L) == 0L) {
@@ -89,6 +101,7 @@ class BedService : Service(), SensorEventListener {
             sm.registerListener(this, accel, SAMPLE_US, BATCH_US, handler)
             running = true
             handler.postDelayed(saver, SAVE_EVERY_MS)
+            handler.postDelayed(flushEarly, FLUSH_MS)
             handler.postDelayed(sensorCheck, NO_DATA_MS)
             Home.refresh()
         }

@@ -23,6 +23,11 @@ class MotionNight(val startMs: Long) {
         const val RESTLESS = '2'
         /** Still minutes in a row that mark settling down. */
         const val SETTLE_MINUTES = 15
+        /**
+         * The longest a night can be. A reading's minute comes from the wall clock, so a clock change
+         * during bed mode could otherwise ask for years of minutes and run the phone out of memory.
+         */
+        const val MAX_MINUTES = 24 * 60
 
         fun classify(count: Int): Char = when {
             count <= 0 -> STILL
@@ -55,15 +60,16 @@ class MotionNight(val startMs: Long) {
         gravity[2] = GRAVITY_ALPHA * gravity[2] + (1 - GRAVITY_ALPHA) * z
         val dx = x - gravity[0]; val dy = y - gravity[1]; val dz = z - gravity[2]
         val move = sqrt(dx * dx + dy * dy + dz * dz)
-        val minute = ((timeMs - startMs) / 60_000L).toInt()
-        if (minute < 0) return
+        val m = (timeMs - startMs) / 60_000L
+        if (m < 0 || m >= MAX_MINUTES) return
+        val minute = m.toInt()
         while (counts.size <= minute) counts += 0
         if (move > MOVE_THRESHOLD) counts[minute] = counts[minute] + 1
     }
 
     /** Pads the night with still minutes up to [timeMs] (no readings arrive while nothing moves). */
     fun closeAt(timeMs: Long) {
-        val minute = ((timeMs - startMs) / 60_000L).toInt()
+        val minute = ((timeMs - startMs) / 60_000L).coerceAtMost(MAX_MINUTES.toLong()).toInt()
         while (counts.size < minute) counts += 0
     }
 

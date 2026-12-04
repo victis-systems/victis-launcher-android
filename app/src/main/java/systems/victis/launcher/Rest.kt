@@ -54,8 +54,7 @@ object Rest {
     fun latest(context: Context, nowMs: Long = System.currentTimeMillis()): Shown? {
         val store = Store(context)
         RestEstimator.lastRest(events(context, nowMs), nowMs)?.let { store.saveRest(it.startMs, it.endMs, edited = false) }
-        val newest = store.rests().filter { it.endMs >= nowMs - RestEstimator.LOOK_BACK_MS }.maxByOrNull { it.endMs }
-            ?: return null
+        val newest = store.newestRest(nowMs) ?: return null
         val wakes = if (newest.edited) 0
             else RestEstimator.lastRest(events(context, nowMs), nowMs)?.takeIf { it.startMs == newest.startMs }?.briefWakes ?: 0
         return Shown(newest.startMs, newest.endMs, newest.edited, wakes)
