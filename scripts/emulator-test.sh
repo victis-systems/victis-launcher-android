@@ -175,7 +175,10 @@ for _ in 1 2 3 4 5; do has "$XML" 'text="Count steps all day"' && break; scroll_
 if tap_text "Count steps all day"; then
   sleep 3
   if service_up StepService; then pass "13 all-day counting starts"; else fail "13 all-day counting starts"; fi
-  if has "$(notes)" 'Counting your steps'; then pass "13b shows the Counting your steps notification"; else fail "13b shows the Counting your steps notification"; fi
+  # Android holds back a new foreground service's notification for up to 10 seconds.
+  N=""; for _ in $(seq 1 10); do N=$(notes); has "$N" 'Counting your steps' && break; sleep 2; done
+  if has "$N" 'Counting your steps'; then pass "13b shows the Counting your steps notification"
+  else fail "13b shows the Counting your steps notification"; grep -n "$PKG" <<<"$N" | head -10; fi
   shot 13-all-day
 else
   fail "13 Count steps all day switch found"; seen "$XML"
