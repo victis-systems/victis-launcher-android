@@ -3,6 +3,7 @@ package systems.victis.launcher
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.ServiceInfo
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -29,6 +30,8 @@ class StepService : Service(), SensorEventListener {
         private const val CHECK_EVERY_MS = 15 * 60_000L
         const val STILL_MS = 60 * 60_000L
         const val REMIND_GAP_MS = 2 * 60 * 60_000L
+        /** Debug builds only: run the move-reminder check now (the emulator test uses this). */
+        const val ACTION_CHECK_NOW = "systems.victis.launcher.CHECK_NOW"
 
         fun start(context: Context) {
             if (!StepReader.hasPermission(context) || !StepReader.hasSensor(context)) return
@@ -48,6 +51,12 @@ class StepService : Service(), SensorEventListener {
 
     private val handler = Handler(Looper.getMainLooper())
     private var sensorManager: SensorManager? = null
+    private var running = false
+
+    /** A debug build on the emulator, where the test hook stands in for the step counter. */
+    private fun debugFakeSensor(): Boolean =
+        (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0 &&
+            getSharedPreferences(Store.FILE, MODE_PRIVATE).getBoolean(StepReader.DEBUG_FAKE_SENSOR, false)
     private val check = object : Runnable {
         override fun run() {
             maybeRemind()
@@ -66,14 +75,17 @@ class StepService : Service(), SensorEventListener {
             // Android refused (a missing permission, or started from the background). Stop quietly.
             stopSelf(); return START_NOT_STICKY
         }
-        if (sensorManager == null) {
+        if (!running) {
             val sm = getSystemService(SensorManager::class.java)
             val sensor = sm?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
-            if (sm == null || sensor == null) { stopSelf(); return START_NOT_STICKY }
-            sensorManager = sm
-            sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL, BATCH_US, handler)
+            if (sm != null && sensor != null) {
+                sensorManager = sm
+                sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL, BATCH_US, handler)
+            } else if (!debugFakeSensor()) { stopSelf(); return START_NOT_STICKY }
             handler.postDelayed(check, CHECK_EVERY_MS)
+            running = true
         }
+        if (intent?.action == ACTION_CHECK_NOW && (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) maybeRemind()
         return START_STICKY
     }
 

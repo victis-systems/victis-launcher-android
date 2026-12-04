@@ -44,6 +44,6 @@ Emulators have no step counter, so the debug build has a test hook (only `adb` c
 ./scripts/emulator-test.sh app/build/outputs/apk/debug/app-debug.apk
 ```
 
-It installs the app, makes it the home screen, feeds in steps and screen events, checks the home and Today screens, the drawer, pinning an app, bed mode with the emulator's virtual motion sensor, that there's no internet permission, and that nothing crashed. Screenshots go to `emulator-test-output/`.
+It installs the app, makes it the home screen, feeds in steps and screen events, and checks the home and Today screens, the drawer, pinning an app, bed mode with the emulator's virtual motion sensor, the real screen going off and on, Usage access, all-day counting and its notification, a move reminder, a backup saved and loaded back, that there's no internet permission, and that nothing crashed. With `REBOOT=1` it also restarts the emulator to check that bed mode and all-day counting come back. Run the emulator in silent mode (`emulator -avd <name> -no-window -no-audio -no-boot-anim`). Screenshots go to `emulator-test-output/`.
 
 Setting up a real phone: see [SETUP.md](SETUP.md).

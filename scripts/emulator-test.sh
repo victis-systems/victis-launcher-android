@@ -3,6 +3,9 @@
 # No real phone needed: the debug build's test hook stands in for the step counter.
 #
 #   ./scripts/emulator-test.sh [path/to/app-debug.apk] [output folder]
+#   REBOOT=1 ./scripts/emulator-test.sh ...   also restarts the emulator to check bed mode and
+#                                             all-day counting come back after a restart
+# Run the emulator in silent mode: emulator -avd <name> -no-window -no-audio -no-boot-anim
 #
 # Prints PASS or FAIL for each check, saves screenshots to the output folder, exits 1 if anything failed.
 set -u
@@ -39,6 +42,13 @@ scroll_down() {
 }
 prefs() { sh run-as $PKG cat shared_prefs/victis.xml 2>/dev/null; }
 hook() { sh am broadcast -n "$HOOK" -a "$PKG.debug.$1" "${@:2}" >/dev/null; }
+# Like hook, but prints what the app answered.
+hook_answer() { sh am broadcast -n "$HOOK" -a "$PKG.debug.$1" "${@:2}" | grep -o 'data="[^"]*"' | cut -d'"' -f2; }
+# Real screen events the app logged since device time $1 (ms), as 0 (off) and 1 (on).
+screen_since() { prefs | grep -oE '[0-9]{13} [01] -?[0-9]+' | awk -v t="$1" '$1 >= t { printf "%s", $2 }'; }
+notes() { sh dumpsys notification --noredact | grep -A40 "pkg=$PKG" ; }
+service_up() { sh dumpsys activity services $PKG | grep -q "$1"; }
+wake_up() { adb shell input keyevent KEYCODE_WAKEUP; sleep 1; adb shell wm dismiss-keyguard >/dev/null 2>&1; sleep 1; }
 
 adb wait-for-device
 SDK=$(sh getprop ro.build.version.sdk)
@@ -141,8 +151,77 @@ else
   fail "9 Going to sleep button found"
 fi
 
+# 11. The real screen going off and on is logged (this is what rest is built from)
+T0=$(( $(sh date +%s) * 1000 ))
+adb shell input keyevent KEYCODE_SLEEP; sleep 4
+wake_up; sleep 2
+GOT=$(screen_since $T0)
+if has "$GOT" "01"; then pass "11 logs the real screen going off and on"; else fail "11 logs the real screen going off and on (got '$GOT')"; fi
+
+# 12. Usage access: the Today screen offers it, and stops offering once it's given
+open_today; XML=$(ui 3)
+if has "$XML" 'text="Give Usage access"'; then pass "12 Today offers Usage access"; else fail "12 Today offers Usage access"; seen "$XML"; fi
+adb shell input keyevent KEYCODE_BACK
+sh appops set $PKG GET_USAGE_STATS allow >/dev/null 2>&1
+open_today; XML=$(ui 3)
+if has "$XML" 'text="Give Usage access"'; then fail "12b Usage access button goes away once given"; seen "$XML"; else pass "12b Usage access button goes away once given"; fi
+if has "$XML" 'text="REST"'; then pass "12c rest still shows with the phone's usage record"; else fail "12c rest still shows with the phone's usage record"; seen "$XML"; fi
+
+# 13. Count steps all day: the switch starts the counter and its notification
+for _ in 1 2 3 4 5; do has "$XML" 'text="Count steps all day"' && break; scroll_down; XML=$(ui 2); done
+if tap_text "Count steps all day"; then
+  sleep 3
+  if service_up StepService; then pass "13 all-day counting starts"; else fail "13 all-day counting starts"; fi
+  if has "$(notes)" 'Counting your steps'; then pass "13b shows the Counting your steps notification"; else fail "13b shows the Counting your steps notification"; fi
+  shot 13-all-day
+else
+  fail "13 Count steps all day switch found"; seen "$XML"
+fi
+
+# 14. Move reminders: switch on, then an hour without walking brings the nudge
+XML=$(ui 2)
+for _ in 1 2 3; do has "$XML" 'text="Move reminders"' && break; scroll_down; XML=$(ui 2); done
+if tap_text "Move reminders"; then
+  sleep 1
+  hook REMIND; sleep 4
+  if has "$(notes)" 'Time to move'; then pass "14 sends a move reminder after an hour still"; else fail "14 sends a move reminder after an hour still"; fi
+  sh cmd notification cancel_all >/dev/null 2>&1 || true
+else
+  fail "14 Move reminders switch found"; seen "$XML"
+fi
+adb shell input keyevent KEYCODE_BACK
+
+# 15. Backup: save, wipe, load back, nothing lost; a file that isn't a backup is refused
+ANS=$(hook_answer BACKUP)
+if [ "${ANS%% *}" = "ok" ]; then pass "15 backup saves and loads everything back ($ANS)"; else fail "15 backup round trip: $ANS"; fi
+adb shell input keyevent KEYCODE_HOME
+XML=$(ui 2)
+if has "$XML" 'text="Settings"' && has "$XML" 'steps'; then pass "15b home screen is the same after loading the backup"; else fail "15b home screen is the same after loading the backup"; seen "$XML"; fi
+
 # 10. No crash in the log
 if adb logcat -d -b crash | grep -q "$PKG"; then fail "10 no crashes"; adb logcat -d -b crash > "$OUT/crash.txt"; else pass "10 no crashes"; fi
+
+# 16. Optional: a restart brings back bed mode and all-day counting
+if [ "${REBOOT:-0}" = "1" ]; then
+  adb shell input keyevent KEYCODE_HOME
+  if tap_text "Going to sleep"; then
+    sleep 3
+    adb reboot
+    adb wait-for-device
+    for _ in $(seq 1 90); do [ "$(sh getprop sys.boot_completed)" = "1" ] && break; sleep 2; done
+    sleep 20
+    wake_up
+    if service_up BedService; then pass "16 bed mode comes back after a restart"; else fail "16 bed mode comes back after a restart"; fi
+    if service_up StepService; then pass "16b all-day counting comes back after a restart"; else fail "16b all-day counting comes back after a restart"; fi
+    adb shell input keyevent KEYCODE_HOME
+    if tap_text "I'm up" || tap_text "I&apos;m up"; then sleep 3; fi
+    if service_up BedService; then fail "16c bed mode stops after the restart"; else pass "16c bed mode stops after the restart"; fi
+    shot 16-after-restart
+    if adb logcat -d -b crash | grep -q "$PKG"; then fail "16d no crashes after the restart"; adb logcat -d -b crash > "$OUT/crash-after-restart.txt"; else pass "16d no crashes after the restart"; fi
+  else
+    fail "16 Going to sleep button found"
+  fi
+fi
 
 echo
 if [ "$FAILS" -eq 0 ]; then echo "All checks passed."; else echo "$FAILS check(s) failed."; fi

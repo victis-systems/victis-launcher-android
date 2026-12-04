@@ -11,6 +11,8 @@
                 <action android:name="systems.victis.launcher.debug.STEPS" />
                 <action android:name="systems.victis.launcher.debug.SCREEN" />
                 <action android:name="systems.victis.launcher.debug.CLEAR" />
+                <action android:name="systems.victis.launcher.debug.REMIND" />
+                <action android:name="systems.victis.launcher.debug.BACKUP" />
             </intent-filter>
         </receiver>
     </application>

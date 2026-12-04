@@ -52,7 +52,7 @@ jobs:
           target: default
           arch: x86_64
           disable-animations: true
-          script: ./scripts/emulator-test.sh app/build/outputs/apk/debug/app-debug.apk emulator-test-output
+          script: REBOOT=1 ./scripts/emulator-test.sh app/build/outputs/apk/debug/app-debug.apk emulator-test-output
 
       - name: Save screenshots
         if: always()
