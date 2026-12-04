@@ -31,6 +31,13 @@ tap_text() {
 seen() { echo "      on screen: $(grep -o 'text="[^"]*"' <<<"$1" | grep -v 'text=""' | cut -d'"' -f2 | head -40 | paste -sd'|')"; }
 # Opens the Today screen the way a person does: tap the Today card on the home screen.
 open_today() { adb shell input keyevent KEYCODE_HOME; tap_text "TODAY"; }
+# Scrolls the screen up by most of its height, using the real screen size.
+scroll_down() {
+  local wh w h
+  wh=$(sh wm size | grep -o '[0-9]*x[0-9]*' | tail -1); w=${wh%x*}; h=${wh#*x}
+  adb shell input swipe $((w / 2)) $((h * 8 / 10)) $((w / 2)) $((h * 2 / 10)) 400
+}
+prefs() { sh run-as $PKG cat shared_prefs/victis.xml 2>/dev/null; }
 hook() { sh am broadcast -n "$HOOK" -a "$PKG.debug.$1" "${@:2}" >/dev/null; }
 
 adb wait-for-device
@@ -101,7 +108,10 @@ B=$(grep -o 'text="Settings"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' <<
 if [ -n "$B" ]; then
   read -r x1 y1 x2 y2 < <(tr -s '[],' ' ' <<<"$B")
   adb shell input swipe $(((x1 + x2) / 2)) $(((y1 + y2) / 2)) $(((x1 + x2) / 2)) $(((y1 + y2) / 2)) 1500
-  if ! tap_text "Put on home screen"; then echo "      no Put on home screen item"; seen "$(ui 1)"; fi
+  MENU=$(ui 1)
+  if has "$MENU" 'text="Put on home screen"'; then tap_text "Put on home screen"; sleep 1
+    echo "      saved home screen apps: $(prefs | grep -o 'name="favorites">[^<]*' | cut -d'>' -f2)"
+  else echo "      no Put on home screen item"; seen "$MENU"; fi
 else
   echo "      Settings row not found in the drawer"
 fi
@@ -123,7 +133,7 @@ if tap_text "Going to sleep"; then
   if sh dumpsys activity services $PKG | grep -q BedService; then fail "9b bed mode stops"; else pass "9b bed mode stops"; fi
   open_today
   XML=$(ui 3)
-  if ! has "$XML" 'Night of'; then adb shell input swipe 500 1600 500 400 300; XML=$(ui 2); fi
+  for _ in 1 2 3 4; do has "$XML" 'Night of' && break; scroll_down; XML=$(ui 2); done
   if has "$XML" 'Night of'; then pass "9c Today shows the night"; else fail "9c Today shows the night"; seen "$XML"; fi
   shot 09-night
   adb shell input keyevent KEYCODE_BACK
