@@ -1,5 +1,6 @@
 package systems.victis.launcher.core
 
+import java.time.LocalDate
 import java.time.ZoneId
 
 /**
@@ -50,8 +51,15 @@ class StepLedger(
                             l.lastCounter = c; l.lastTimeMs = t; l.lastBootMs = b
                         }
                         line.startsWith("moved=") -> l.lastMovedMs = line.removePrefix("moved=").toLong()
-                        line.startsWith("d ") -> line.split(' ').let { l.days[it[1]] = it[2].toLong() }
-                        line.startsWith("a ") -> line.split(' ').let { l.activeMinutes[it[1]] = it[2].toInt() }
+                        // A day must be a real date and a count can't be below zero (a damaged or hand-edited file).
+                        line.startsWith("d ") -> line.split(' ').let { p ->
+                            val v = p[2].toLong()
+                            if (v >= 0) l.days[LocalDate.parse(p[1]).toString()] = v
+                        }
+                        line.startsWith("a ") -> line.split(' ').let { p ->
+                            val v = p[2].toInt()
+                            if (v >= 0) l.activeMinutes[LocalDate.parse(p[1]).toString()] = v
+                        }
                     }
                 } catch (_: RuntimeException) {
                     // Skip a damaged line rather than lose the whole history.
@@ -72,23 +80,30 @@ class StepLedger(
             remember(counter, timeMs, bootMs)
             return 0
         }
-        if (timeMs < lastTimeMs) {
-            // The clock went backwards (time zone or manual change). Start fresh from here.
+        // The boot time is worked out from the wall clock (now minus time since boot), so changing the
+        // clock moves it too. A real restart always puts the new boot after the last reading; a clock
+        // change puts it before, and leaves the time since boot running on as if nothing happened.
+        val bootMoved = kotlin.math.abs(bootMs - lastBootMs) > BOOT_SLACK_MS
+        val rebooted = counter < lastCounter || (bootMoved && bootMs > lastTimeMs)
+        // Time since the last reading. Without a restart it comes from the time since boot, which a
+        // clock change (manual, or the network correcting it) can't stretch or shrink.
+        val gap = if (rebooted) timeMs - lastTimeMs else (timeMs - bootMs) - (lastTimeMs - lastBootMs)
+        if (gap < 0) {
+            // Time ran backwards in a way a clock change can't explain. Start fresh from here.
             remember(counter, timeMs, bootMs)
             return 0
         }
-        val rebooted = kotlin.math.abs(bootMs - lastBootMs) > BOOT_SLACK_MS || counter < lastCounter
         val delta = if (rebooted) counter else counter - lastCounter
-        val hours = ((timeMs - lastTimeMs).coerceAtLeast(60_000L)) / 3_600_000.0
+        val hours = gap.coerceAtLeast(60_000L) / 3_600_000.0
         if (delta > MAX_STEPS_PER_HOUR * kotlin.math.max(1.0, hours)) {
             remember(counter, timeMs, bootMs)
             return 0
         }
         // After a restart we don't know when the steps since boot happened, so spread them from boot.
-        val from = if (rebooted) kotlin.math.max(bootMs, lastTimeMs) else lastTimeMs
+        val from = if (rebooted) kotlin.math.max(bootMs, lastTimeMs) else timeMs - gap
         spread(delta, from, timeMs, zone)
-        if (!rebooted && timeMs - lastTimeMs in 1..ACTIVE_WINDOW_MS) {
-            val minutes = (timeMs - lastTimeMs) / 60_000.0
+        if (!rebooted && gap in 1..ACTIVE_WINDOW_MS) {
+            val minutes = gap / 60_000.0
             if (minutes > 0 && delta / minutes >= ACTIVE_STEPS_PER_MIN) {
                 val key = Days.key(timeMs, zone)
                 activeMinutes[key] = (activeMinutes[key] ?: 0) + kotlin.math.round(minutes).toInt()
@@ -96,7 +111,7 @@ class StepLedger(
         }
         if (delta >= MOVED_STEPS) lastMovedMs = timeMs
         remember(counter, timeMs, bootMs)
-        prune(timeMs, zone)
+        prune()
         return delta
     }
 
@@ -131,10 +146,23 @@ class StepLedger(
         }
     }
 
-    private fun prune(nowMs: Long, zone: ZoneId) {
-        val oldest = Days.date(nowMs, zone).minusDays(KEEP_DAYS.toLong()).toString()
-        days.keys.removeAll { it < oldest }
-        activeMinutes.keys.removeAll { it < oldest }
+    /**
+     * Keeps the newest [KEEP_DAYS] days. Counted by entries, not by today's date, so one reading taken
+     * while the clock was set years ahead can't wipe out the whole history.
+     */
+    private fun prune() {
+        if (days.size > KEEP_DAYS) days.keys.sorted().take(days.size - KEEP_DAYS).forEach { days.remove(it) }
+        if (activeMinutes.size > KEEP_DAYS) activeMinutes.keys.sorted().take(activeMinutes.size - KEEP_DAYS).forEach { activeMinutes.remove(it) }
+    }
+
+    /**
+     * Forgets the last counter reading. Used when loading a backup: the reading belongs to the phone the
+     * backup came from, and comparing another phone's counter with it would invent or lose steps.
+     */
+    fun clearBaseline() {
+        lastCounter = -1
+        lastTimeMs = 0
+        lastBootMs = 0
     }
 
     // ---- Saving: plain text, one value per line, so a backup file is readable. ----

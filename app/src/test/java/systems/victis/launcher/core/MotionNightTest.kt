@@ -53,4 +53,15 @@ class MotionNightTest {
         val m = "0001222100"
         assertEquals(m, MotionNight.restore(start, m).minutes())
     }
+
+    @Test fun clockJumpDuringBedModeDoesNotGrowTheNight() {
+        // A reading stamped ten years on (the clock was changed in the night) must not ask for
+        // five million minutes, and closing the night can't go past a day either.
+        val n = MotionNight(start)
+        n.add(start, 0f, 0f, 9.81f)
+        n.add(start + 60_000L, 2f, 0f, 9.81f)
+        n.add(start + 10L * 365 * 86_400_000L, 2f, 0f, 9.81f)
+        n.closeAt(start + 10L * 365 * 86_400_000L)
+        assertEquals(MotionNight.MAX_MINUTES, n.minutes().length)
+    }
 }

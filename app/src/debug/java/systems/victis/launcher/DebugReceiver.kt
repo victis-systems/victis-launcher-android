@@ -51,7 +51,7 @@ class DebugReceiver : BroadcastReceiver() {
 
     private fun backupRoundTrip(context: Context): String {
         val store = Store(context)
-        val before = HashMap(store.prefs.all)
+        val before = HashMap<String, Any?>(store.prefs.all)
         if (before.isEmpty()) return "nothing to back up"
         val file = File(context.cacheDir, "backup-test.txt")
         file.outputStream().use { Backup.write(store, it) }
@@ -63,6 +63,9 @@ class DebugReceiver : BroadcastReceiver() {
         if (!file.inputStream().use { Backup.read(store, it) }) return "refused its own backup"
         val after = HashMap(store.prefs.all)
         file.delete()
+        // Loading a backup forgets the last step counter reading on purpose (it belongs to the phone the
+        // backup came from); everything else must come back exactly.
+        (before[Store.LEDGER] as? String)?.let { before[Store.LEDGER] = Backup.withoutBaseline(it) }
         if (after != before) {
             val diff = (before.keys + after.keys).filter { before[it] != after[it] }
             return "changed after loading: " + diff.joinToString(",")

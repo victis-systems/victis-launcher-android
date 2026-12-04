@@ -1,6 +1,7 @@
 package systems.victis.launcher
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -24,8 +25,11 @@ object StepReader {
     const val DEBUG_FAKE_SENSOR = "debug_fake_sensor"
 
     fun hasSensor(context: Context): Boolean =
-        sensorManager(context)?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null ||
-            context.getSharedPreferences(Store.FILE, Context.MODE_PRIVATE).getBoolean(DEBUG_FAKE_SENSOR, false)
+        sensorManager(context)?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null || debugFakeSensor(context)
+
+    /** Only a debug build honours the test hook's flag; in a release build a backup can't switch it on. */
+    fun debugFakeSensor(context: Context): Boolean =
+        (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0 && Store(context).bool(DEBUG_FAKE_SENSOR)
 
     fun hasPermission(context: Context): Boolean =
         context.checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED

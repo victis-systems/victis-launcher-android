@@ -324,6 +324,10 @@ class HomeActivity : Activity() {
     private fun toggleBed() {
         if (BedService.running || store.bedStartMs > 0) {
             BedService.stop(this)
+            // Bed mode marked on with no service running (the app was force-stopped in the night, or a
+            // backup saved during bed mode was loaded): the service isn't there to clear the mark when it
+            // stops, so clear it here, or the button would say "I'm up" for good.
+            if (!BedService.running) store.bedStartMs = 0
             startActivity(Intent(this, TodayActivity::class.java))
         } else {
             if (android.os.Build.VERSION.SDK_INT >= 33 && !Notes.canPost(this)) {

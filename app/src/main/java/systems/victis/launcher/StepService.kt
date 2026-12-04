@@ -35,7 +35,9 @@ class StepService : Service(), SensorEventListener {
 
         fun start(context: Context) {
             if (!StepReader.hasPermission(context) || !StepReader.hasSensor(context)) return
-            context.startForegroundService(Intent(context, StepService::class.java))
+            // Android 12+ refuses to start a foreground service from the background, and throws. This is
+            // called from the app's start-up, so letting that through would crash the home screen.
+            try { context.startForegroundService(Intent(context, StepService::class.java)) } catch (_: RuntimeException) {}
         }
 
         fun stop(context: Context) {
@@ -54,9 +56,7 @@ class StepService : Service(), SensorEventListener {
     private var running = false
 
     /** A debug build on the emulator, where the test hook stands in for the step counter. */
-    private fun debugFakeSensor(): Boolean =
-        (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0 &&
-            getSharedPreferences(Store.FILE, MODE_PRIVATE).getBoolean(StepReader.DEBUG_FAKE_SENSOR, false)
+    private fun debugFakeSensor(): Boolean = StepReader.debugFakeSensor(this)
     private val check = object : Runnable {
         override fun run() {
             maybeRemind()
