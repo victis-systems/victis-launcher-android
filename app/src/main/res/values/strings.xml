@@ -95,14 +95,14 @@
 
     <!-- Smart alarm -->
     <string name="smart_alarm_setting">Smart alarm</string>
-    <string name="smart_alarm_explain">With bed mode on, it buzzes you awake when you're moving around before your wake time, so you wake in light sleep. It always wakes you by the wake time. Vibration only, no sound.</string>
+    <string name="smart_alarm_explain">With bed mode on, it buzzes you awake when you\'re moving around before your wake time, so you wake in light sleep. It always wakes you by the wake time. Vibration only, no sound.</string>
     <string name="wake_at">Wake me by %1$s</string>
     <string name="wake_title">Wake me by</string>
     <string name="alarm_window_setting">Can wake me this many minutes early</string>
     <string name="alarm_set_for">Smart alarm set for %1$s</string>
     <string name="alarm_woke_early">The smart alarm woke you at %2$s, %1$d minutes early, while you were moving.</string>
     <string name="alarm_title">Good morning</string>
-    <string name="alarm_text">Tap I'm up to stop bed mode.</string>
+    <string name="alarm_text">Tap I\'m up to stop bed mode.</string>
     <string name="alarm_early">You were moving, so it woke you %1$d minutes early.</string>
     <string name="alarm_snooze">Snooze 9 min</string>
     <string name="ch_alarm">Smart alarm</string>
@@ -114,7 +114,7 @@
     <string name="auto_from_title">From</string>
     <string name="auto_to_title">Until</string>
     <string name="bed_started_auto">Bed mode started on its own.</string>
-    <string name="bed_text_auto">Started on its own. Tap I'm up in the morning.</string>
+    <string name="bed_text_auto">Started on its own. Tap I\'m up in the morning.</string>
     <string name="bed_text_alarm">Smart alarm set for %1$s.</string>
 
     <!-- Heart rate -->
@@ -130,15 +130,15 @@
     <string name="heart_connecting">Connecting to %1$s…</string>
     <string name="heart_connecting_short">Connecting to your strap…</string>
     <string name="heart_waiting">Connected. Waiting for a reading…</string>
-    <string name="heart_not_strap">That device isn't a heart-rate strap. Stop and pick another.</string>
+    <string name="heart_not_strap">That device isn\'t a heart-rate strap. Stop and pick another.</string>
     <string name="heart_note_title">Workout</string>
     <string name="heart_workout">%1$s %2$s · %3$d min · average %4$d · highest %5$d</string>
     <string name="heart_pick_title">Pick your strap</string>
     <string name="heart_searching">Looking for heart-rate straps. Put yours on so it wakes up.</string>
     <string name="heart_tap_one">Tap your strap.</string>
-    <string name="heart_none_found">No strap found. Put it on, check it isn't connected to another phone, and try again.</string>
-    <string name="heart_pair_first">No paired strap. Pair it first in your phone's Bluetooth settings, then try again.</string>
+    <string name="heart_none_found">No strap found. Put it on, check it isn\'t connected to another phone, and try again.</string>
+    <string name="heart_pair_first">No paired strap. Pair it first in your phone\'s Bluetooth settings, then try again.</string>
     <string name="heart_bt_off">Turn on Bluetooth, then try again.</string>
-    <string name="heart_no_ble">This phone has no Bluetooth LE, so heart-rate straps can't connect.</string>
+    <string name="heart_no_ble">This phone has no Bluetooth LE, so heart-rate straps can\'t connect.</string>
     <string name="ch_heart">Workout</string>
 </resources>
