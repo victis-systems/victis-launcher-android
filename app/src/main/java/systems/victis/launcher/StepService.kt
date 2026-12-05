@@ -18,6 +18,7 @@ import java.time.LocalTime
 /**
  * "Count steps all day": keeps the step counter switched on so steps are
  * caught minute by minute, which gives active minutes and move reminders.
+ * On a phone with a barometer it also counts floors climbed.
  * The phone's sensor chip collects steps while the phone sleeps and hands
  * them over in batches, so this stays light on battery. Android requires a
  * small notification while it runs. Off by default.
@@ -33,8 +34,15 @@ class StepService : Service(), SensorEventListener {
         /** Debug builds only: run the move-reminder check now (the emulator test uses this). */
         const val ACTION_CHECK_NOW = "systems.victis.launcher.CHECK_NOW"
 
+        /** One barometer reading a second; the sensor chip holds them like steps. */
+        private const val PRESSURE_US = 1_000_000
+
+        /** Steps (with the permission), or floors (any phone with a barometer). */
+        fun canRun(context: Context): Boolean =
+            (StepReader.hasPermission(context) && StepReader.hasSensor(context)) || Floors.hasBarometer(context)
+
         fun start(context: Context) {
-            if (!StepReader.hasPermission(context) || !StepReader.hasSensor(context)) return
+            if (!canRun(context)) return
             // Android 12+ refuses to start a foreground service from the background, and throws. This is
             // called from the app's start-up, so letting that through would crash the home screen.
             try { context.startForegroundService(Intent(context, StepService::class.java)) } catch (_: RuntimeException) {}
@@ -77,11 +85,12 @@ class StepService : Service(), SensorEventListener {
         }
         if (!running) {
             val sm = getSystemService(SensorManager::class.java)
-            val sensor = sm?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
-            if (sm != null && sensor != null) {
-                sensorManager = sm
-                sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL, BATCH_US, handler)
-            } else if (!debugFakeSensor()) { stopSelf(); return START_NOT_STICKY }
+            val sensor = sm?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)?.takeIf { StepReader.hasPermission(this) }
+            val pressure = sm?.getDefaultSensor(Sensor.TYPE_PRESSURE)
+            if (sm != null) sensorManager = sm
+            if (sm != null && sensor != null) sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL, BATCH_US, handler)
+            if (sm != null && pressure != null) sm.registerListener(this, pressure, PRESSURE_US, BATCH_US, handler)
+            if (sensor == null && pressure == null && !debugFakeSensor()) { stopSelf(); return START_NOT_STICKY }
             handler.postDelayed(check, CHECK_EVERY_MS)
             running = true
         }
@@ -91,8 +100,11 @@ class StepService : Service(), SensorEventListener {
 
     override fun onSensorChanged(event: SensorEvent) {
         // event.timestamp is time since boot in nanoseconds; turn it into wall-clock time.
-        val timeMs = StepReader.bootTimeMs() + event.timestamp / 1_000_000
-        StepReader.record(this, event.values[0].toLong(), timeMs.coerceAtMost(System.currentTimeMillis()))
+        val timeMs = (StepReader.bootTimeMs() + event.timestamp / 1_000_000).coerceAtMost(System.currentTimeMillis())
+        when (event.sensor.type) {
+            Sensor.TYPE_PRESSURE -> Floors.reading(this, timeMs, event.values[0])
+            else -> StepReader.record(this, event.values[0].toLong(), timeMs)
+        }
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}

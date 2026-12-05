@@ -48,7 +48,14 @@ hook_answer() { sh am broadcast -n "$HOOK" -a "$PKG.debug.$1" "${@:2}" | grep -o
 screen_since() { prefs | grep -oE '[0-9]{13} [01] -?[0-9]+' | awk -v t="$1" '$1 >= t { printf "%s", $2 }'; }
 notes() { sh dumpsys notification --noredact; }
 # Scrolls through the Today screen and prints all the text it saw.
-today_text() { local all x; open_today; all=$(ui 3); for _ in 1 2 3 4 5; do scroll_down; x=$(ui 1); all="$all$x"; done; echo "$all"; }
+today_text() { local all x; open_today; all=$(ui 3); for _ in 1 2 3 4 5 6 7 8 9 10; do scroll_down; x=$(ui 1); all="$all$x"; done; echo "$all"; }
+# Opens Today and scrolls until text $1 shows; prints the screen.
+find_on_today() { local xml; open_today; xml=$(ui 3); for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do has "$xml" "$1" && break; scroll_down; xml=$(ui 1); done; echo "$xml"; }
+device_ms() { echo $(( $(sh date +%s) * 1000 )); }
+pref_val() { prefs | grep -o "name=\"$1\"[^/]*" | grep -o 'value="[^"]*"' | cut -d'"' -f2; }
+floors_today() { prefs | grep -o 'name="floors">[^<]*' | cut -d'>' -f2 | tr ' ' '\n' | tail -1; }
+sensor() { adb emu sensor set "$@" >/dev/null 2>&1; }
+has_sensor() { sh dumpsys sensorservice | grep -qi "$1"; }
 service_up() { sh dumpsys activity services $PKG | grep -q "$1"; }
 wake_up() { adb shell input keyevent KEYCODE_WAKEUP; sleep 1; adb shell wm dismiss-keyguard >/dev/null 2>&1; sleep 1; }
 
@@ -63,7 +70,7 @@ if adb install -r -g "$APK" >/dev/null; then pass "1 installs"; else fail "1 ins
 PERMS=$(sh dumpsys package $PKG | sed -n '/requested permissions:/,/install permissions:/p')
 NET_PERM="android.permission.IN""TERNET"  # split so the F-Droid check does not read this test as the app using it
 if has "$PERMS" "$NET_PERM"; then fail "2 has no INTERNET permission"; else pass "2 has no INTERNET permission"; fi
-EXTRA=$(grep -o 'android.permission.[A-Z_]*' <<<"$PERMS" | sort -u | grep -v -x -E 'android.permission.(ACTIVITY_RECOGNITION|FOREGROUND_SERVICE|FOREGROUND_SERVICE_HEALTH|HIGH_SAMPLING_RATE_SENSORS|POST_NOTIFICATIONS|RECEIVE_BOOT_COMPLETED|PACKAGE_USAGE_STATS|REQUEST_DELETE_PACKAGES)' || true)
+EXTRA=$(grep -o 'android.permission.[A-Z_]*' <<<"$PERMS" | sort -u | grep -v -x -E 'android.permission.(ACTIVITY_RECOGNITION|FOREGROUND_SERVICE|FOREGROUND_SERVICE_HEALTH|HIGH_SAMPLING_RATE_SENSORS|POST_NOTIFICATIONS|RECEIVE_BOOT_COMPLETED|PACKAGE_USAGE_STATS|REQUEST_DELETE_PACKAGES|VIBRATE|WAKE_LOCK|USE_EXACT_ALARM|SCHEDULE_EXACT_ALARM|USE_FULL_SCREEN_INTENT|BLUETOOTH|BLUETOOTH_SCAN|BLUETOOTH_CONNECT)' || true)
 if [ -z "$EXTRA" ]; then pass "2b asks only for the expected permissions"; else fail "2b unexpected permissions: $EXTRA"; fi
 
 # 3. Becomes the home screen
@@ -171,7 +178,7 @@ if has "$XML" 'text="REST"'; then pass "12c rest still shows with the phone's us
 
 # 13. Count steps all day: the switch starts the counter and its notification
 adb shell input keyevent KEYCODE_BACK; open_today; XML=$(ui 3)
-for _ in 1 2 3 4 5; do has "$XML" 'text="Count steps all day"' && break; scroll_down; XML=$(ui 2); done
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do has "$XML" 'text="Count steps all day"' && break; scroll_down; XML=$(ui 2); done
 if tap_text "Count steps all day"; then
   sleep 3
   if service_up StepService; then pass "13 all-day counting starts"; else fail "13 all-day counting starts"; fi
@@ -203,6 +210,137 @@ if [ "${ANS%% *}" = "ok" ]; then pass "15 backup saves and loads everything back
 adb shell input keyevent KEYCODE_HOME
 XML=$(ui 2)
 if has "$XML" 'text="Settings"' && has "$XML" 'steps'; then pass "15b home screen is the same after loading the backup"; else fail "15b home screen is the same after loading the backup"; seen "$XML"; fi
+
+# 17. Floors from the barometer (all-day counting is on from check 13)
+F0=$(floors_today); F0=${F0:-0}
+if has_sensor pressure; then
+  echo "      using the emulator's barometer"
+  P=101325  # hundredths of a hPa
+  sensor pressure 1013.25; sleep 4
+  # Stairs: 0.1 hPa (about 0.8 m) every 2.5 seconds, 14 steps, about 11.7 m: 3 floors.
+  for _ in $(seq 1 14); do P=$((P - 10)); sensor pressure "$((P / 100)).$(printf %02d $((P % 100)))"; sleep 2.5; done
+  F1=""; for _ in $(seq 1 45); do F1=$(floors_today); [ "${F1:-0}" -ge $((F0 + 3)) ] && break; sleep 2; done
+  F1=${F1:-0}
+  if [ $((F1 - F0)) -eq 3 ]; then pass "17 counts 3 floors climbing stairs"; else fail "17 counts 3 floors climbing stairs (counted $((F1 - F0)))"; fi
+  # A lift: 1.2 hPa (about 10 m) at once is not stairs.
+  sensor pressure 1010.65; sleep 15
+  F2=$(floors_today); F2=${F2:-0}
+  if [ "$F2" -eq "$F1" ]; then pass "17b a lift is not counted as floors"; else fail "17b a lift is not counted as floors (counted $((F2 - F1)))"; fi
+  sensor pressure 1013.25
+else
+  echo "      no barometer on this emulator: feeding readings through the test hook"
+  T=$(( $(device_ms) - 120000 ))
+  for i in $(seq 0 25); do hook FLOORS --ef hpa "$(awk -v i="$i" 'BEGIN{m=i*0.4; printf "%.4f", 1013.25*(1-m/44330)^5.255}')" --el time $((T + i * 1000)); done
+  F1=$(floors_today); F1=${F1:-0}
+  if [ $((F1 - F0)) -eq 3 ]; then pass "17 counts 3 floors climbing stairs"; else fail "17 counts 3 floors climbing stairs (counted $((F1 - F0)))"; fi
+  for i in $(seq 0 6); do hook FLOORS --ef hpa "$(awk -v m="$((10 + i * 3))" 'BEGIN{printf "%.4f", 1013.25*(1-m/44330)^5.255}')" --el time $((T + 40000 + i * 1000)); done
+  F2=$(floors_today); F2=${F2:-0}
+  if [ "$F2" -eq "$F1" ]; then pass "17b a lift is not counted as floors"; else fail "17b a lift is not counted as floors (counted $((F2 - F1)))"; fi
+fi
+adb shell input keyevent KEYCODE_HOME
+XML=$(ui 2)
+if has "$XML" "$F1 floors"; then pass "17c home screen shows the floors"; else fail "17c home screen shows the floors"; seen "$XML"; fi
+XML=$(find_on_today 'floors climbed')
+if has "$XML" "$F1 floors climbed"; then pass "17d Today shows floors climbed"; else fail "17d Today shows floors climbed"; seen "$XML"; fi
+shot 17-floors
+adb shell input keyevent KEYCODE_BACK
+
+# 18. Move reminders buzz and make no sound
+CH=$(sh dumpsys notification --noredact | grep "mId='move_buzz'" | head -1)
+if [ -n "$CH" ] && has "$CH" 'mSound=null' && has "$CH" 'mVibrationEnabled=true'; then pass "18 move reminders vibrate with no sound"
+else fail "18 move reminders vibrate with no sound"; echo "      channel: ${CH:0:400}"; fi
+if sh dumpsys notification --noredact | grep -q "mId='move'"; then fail "18b the old sound channel is gone"; else pass "18b the old sound channel is gone"; fi
+
+# 19. Smart alarm: still in the window waits, moving wakes you early with a buzz, snooze, then the wake time always wakes you
+sensor acceleration 0:0:9.8; sensor gyroscope 0:0:0
+adb logcat -c
+adb shell input keyevent KEYCODE_HOME
+if tap_text "Going to sleep"; then
+  sleep 3
+  hook ALARM --el at $(( $(device_ms) + 5 * 60000 )) --ei window 30
+  sleep 2
+  if [ -n "$(pref_val alarm_at)" ]; then pass "19 smart alarm set for tonight"; else fail "19 smart alarm set for tonight"; fi
+  sleep 40
+  if has "$(notes)" 'Good morning'; then fail "19b lying still does not wake you"; else pass "19b lying still does not wake you"; fi
+  # Rolling around for 30 seconds.
+  for _ in $(seq 1 30); do sensor acceleration "0.$((RANDOM % 9)):1.$((RANDOM % 9)):9.$((RANDOM % 9))"; sensor gyroscope "0.$((RANDOM % 9 + 1)):0:0.3"; sleep 1; done
+  sensor acceleration 0:0:9.8; sensor gyroscope 0:0:0
+  RANG=0; for _ in $(seq 1 30); do has "$(notes)" 'Good morning' && { RANG=1; break; }; sleep 2; done
+  if [ "$RANG" = 1 ]; then pass "19c moving in the window wakes you early"; else fail "19c moving in the window wakes you early"; fi
+  EARLY=$(pref_val woke_early)
+  if [ "${EARLY:-0}" -ge 1 ]; then pass "19d it noted waking you $EARLY minutes early"; else fail "19d it noted waking you early (got '${EARLY}')"; fi
+  if adb logcat -d -s VictisBuzz | grep -q 'alarm buzzing' || sh dumpsys vibrator_manager | grep -q "$PKG"; then pass "19e the alarm vibrates"
+  else fail "19e the alarm vibrates"; adb logcat -d -s VictisBuzz | tail -3; fi
+  wake_up
+  XML=$(ui 2); shot 19-alarm
+  if has "$XML" 'text="Good morning"'; then pass "19f the alarm screen shows"; else echo "      alarm screen not in front; using the notification"; seen "$XML"; fi
+  if ! tap_text "Snooze 9 min"; then sh cmd statusbar expand-notifications >/dev/null 2>&1; sleep 2; tap_text "Snooze 9 min" || tap_text "SNOOZE 9 MIN"; fi
+  sleep 3
+  SNOOZE=$(pref_val snooze_until)
+  if [ "${SNOOZE:-0}" -gt "$(device_ms)" ] && ! has "$(notes)" 'Good morning'; then pass "19g snooze stops it for 9 minutes"; else fail "19g snooze stops it for 9 minutes"; fi
+  sh cmd statusbar collapse >/dev/null 2>&1
+  # The wake time itself, lying still, no early window: it must still wake you.
+  adb logcat -c
+  hook ALARM --el at $(( $(device_ms) + 45000 )) --ei window 0
+  RANG=0; for _ in $(seq 1 50); do has "$(notes)" 'Good morning' && { RANG=1; break; }; sleep 2; done
+  if [ "$RANG" = 1 ]; then pass "19h the wake time always wakes you"; else fail "19h the wake time always wakes you"; fi
+  wake_up
+  if ! tap_text "I'm up" && ! tap_text "I&apos;m up"; then sh cmd statusbar expand-notifications >/dev/null 2>&1; sleep 2; tap_text "I'm up" || tap_text "I&apos;m up" || tap_text "I&apos;M UP"; fi
+  sleep 3
+  if service_up BedService; then fail "19i I'm up stops the alarm and bed mode"; else pass "19i I'm up stops the alarm and bed mode"; fi
+  if adb logcat -d -s VictisBuzz | grep -q 'buzz stopped'; then pass "19j the buzzing stops"; else fail "19j the buzzing stops"; fi
+  sh cmd statusbar collapse >/dev/null 2>&1
+  hook ALARM --ez on false --el at 0 --ei window 30
+else
+  fail "19 Going to sleep button found"
+fi
+
+# 20. Bed mode starts on its own: charging, dark, face down. Not when the room is lit.
+adb emu power ac off >/dev/null 2>&1; sleep 1
+hook AUTOBED --ei delay 6
+sensor light 300; sensor proximity 10; sensor acceleration 0:0:9.8
+adb emu power ac on >/dev/null 2>&1
+adb shell input keyevent KEYCODE_SLEEP
+sleep 25
+if service_up BedService; then fail "20 a lit room does not start bed mode"; else pass "20 a lit room does not start bed mode"; fi
+sensor light 1; sensor proximity 0; sensor acceleration 0:0:-9.8
+UP=0; for _ in $(seq 1 30); do service_up BedService && { UP=1; break; }; sleep 2; done
+if [ "$UP" = 1 ]; then pass "20b dark, charging and face down starts bed mode"; else fail "20b dark, charging and face down starts bed mode"; fi
+if [ "$(pref_val bed_auto)" = "true" ]; then pass "20c it notes bed mode started on its own"; else fail "20c it notes bed mode started on its own"; fi
+sensor light 300; sensor proximity 10; sensor acceleration 0:0:9.8
+wake_up
+hook AUTOBED_HOURS_OUT
+adb emu power ac off >/dev/null 2>&1
+DOWN=0; for _ in $(seq 1 10); do service_up BedService || { DOWN=1; break; }; sleep 2; done
+if [ "$DOWN" = 1 ]; then pass "20d unplugging after bedtime hours ends it"; else fail "20d unplugging after bedtime hours ends it"; fi
+adb emu power ac on >/dev/null 2>&1
+
+# 21. Heart-rate strap: readings as a strap sends them, live on Today, saved when the workout stops
+hook HEART_START; sleep 3
+if service_up HeartService; then pass "21 a workout starts"; else fail "21 a workout starts"; fi
+T=$(device_ms)
+hook HEART --es hex "00 78" --el time $((T - 300000))
+hook HEART --es hex "00 82" --el time $((T - 200000))
+hook HEART --es hex "01 96 00" --el time $((T - 100000))
+hook HEART --es hex "00 8c" --el time "$T"
+XML=$(find_on_today 'HEART RATE')
+if has "$XML" '140 bpm'; then pass "21b Today shows the heart rate"; else fail "21b Today shows the heart rate"; seen "$XML"; fi
+hook HEART --es hex "00 96"
+XML=$(ui 2)
+if has "$XML" '150 bpm'; then pass "21c it updates live"; else fail "21c it updates live"; seen "$XML"; fi
+shot 21-heart
+hook HEART_STOP; sleep 2
+if service_up HeartService; then fail "21d the workout stops"; else pass "21d the workout stops"; fi
+XML=$(find_on_today 'average 138')
+if has "$XML" 'average 138 · highest 150'; then pass "21e the workout is saved (average 138, highest 150)"; else fail "21e the workout is saved"; seen "$XML"; fi
+# Connecting a real strap: the picker opens, or says Bluetooth is off, or the phone has no Bluetooth LE.
+if tap_text "Connect a heart-rate strap"; then
+  XML=$(ui 3); shot 21-picker
+  if has "$XML" 'Looking for heart-rate straps' || has "$XML" 'Turn on Bluetooth'; then pass "21f the strap picker opens"; else fail "21f the strap picker opens"; seen "$XML"; fi
+  adb shell input keyevent KEYCODE_BACK
+elif has "$XML" 'no Bluetooth LE'; then pass "21f says this phone has no Bluetooth LE"
+else fail "21f Connect a heart-rate strap button found"; seen "$XML"; fi
+adb shell input keyevent KEYCODE_BACK
 
 # 10. No crash in the log
 if adb logcat -d -b crash | grep -q "$PKG"; then fail "10 no crashes"; adb logcat -d -b crash > "$OUT/crash.txt"; else pass "10 no crashes"; fi

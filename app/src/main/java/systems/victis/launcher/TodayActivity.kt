@@ -31,6 +31,8 @@ class TodayActivity : Activity() {
         private const val REQ_SAVE = 10
         private const val REQ_LOAD = 11
         private const val REQ_NOTES = 12
+        private const val REQ_HEART = 13
+        private const val WORKOUTS_SHOWN = 5
         /** A bed-mode night that started within this long goes at the top of Today. */
         private const val FRESH_NIGHT_MS = 20 * 60 * 60 * 1000L
     }
@@ -38,6 +40,9 @@ class TodayActivity : Activity() {
     private lateinit var store: Store
     private lateinit var column: LinearLayout
     private val number = NumberFormat.getIntegerInstance()
+    /** Updated as readings come in, without rebuilding the screen. */
+    private var heartLive: TextView? = null
+    private var heartWasRunning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,6 +65,14 @@ class TodayActivity : Activity() {
         super.onResume()
         StepReader.readOnce(this) { build() }
         build()
+        HeartService.listener = {
+            if (HeartService.running != heartWasRunning) build() else heartLive?.text = heartText()
+        }
+    }
+
+    override fun onPause() {
+        HeartService.listener = null
+        super.onPause()
     }
 
     private fun gap() = Ui.dp(this, 16f)
@@ -95,6 +108,9 @@ class TodayActivity : Activity() {
         if (freshNight) {
             heading(getString(R.string.bed_mode))
             nightLines(night!!)
+            val woke = store.wokeAtMs
+            if (store.wokeEarlyMin > 0 && woke >= night.first && woke - night.first < FRESH_NIGHT_MS)
+                line(getString(R.string.alarm_woke_early, store.wokeEarlyMin, Fmt.time(this, woke)), 14f, Ui.ACCENT)
         }
 
         // ---- Steps
@@ -118,6 +134,19 @@ class TodayActivity : Activity() {
             }, Ui.lp(h = Ui.dp(this, 140f), top = gap()))
             val week = days.sumOf { ledger.steps(it) }
             line(getString(R.string.week_avg, number.format(week / 7)), color = Ui.MUTED)
+        }
+
+        // Floors come from the barometer, counted with all-day counting.
+        if (Floors.hasBarometer(this)) {
+            if (store.countAllDay) {
+                val floors = store.floors()
+                line(resources.getQuantityString(R.plurals.floors_today, floors[todayKey] ?: 0, floors[todayKey] ?: 0), 20f)
+                val days = Days.lastDays(now, zone, 7)
+                column.addView(BarsView(this).apply {
+                    values = days.map { (floors[it] ?: 0).toFloat() }
+                    labels = days.map { Fmt.dayShort(it) }
+                }, Ui.lp(h = Ui.dp(this, 90f), top = gap()))
+            } else line(getString(R.string.floors_off), 14f, Ui.MUTED)
         }
 
         // ---- Rest
@@ -148,6 +177,49 @@ class TodayActivity : Activity() {
         heading(getString(R.string.bed_mode))
         line(getString(R.string.bed_explain), 14f, Ui.MUTED)
         if (night != null && !freshNight) nightLines(night)
+        val bedOn = BedService.running || store.bedStartMs > 0
+        if (bedOn && store.smartAlarm && store.alarmAtMs > 0)
+            line(getString(R.string.alarm_set_for, Fmt.time(this, store.alarmAtMs)), 16f, Ui.ACCENT)
+        if (bedOn && store.bedAuto) line(getString(R.string.bed_started_auto), 14f, Ui.MUTED)
+        switchSetting(getString(R.string.smart_alarm_setting), getString(R.string.smart_alarm_explain), store.smartAlarm) { on ->
+            store.smartAlarm = on
+            if (on) askNotifications()
+            if (BedService.running) BedService.send(this, BedService.ACTION_RESCHEDULE)
+            build()
+        }
+        if (store.smartAlarm) {
+            column.addView(Ui.button(this, getString(R.string.wake_at, clock(store.wakeHour, store.wakeMinute))) {
+                TimePickerDialog(this, { _, h, m ->
+                    store.wakeHour = h; store.wakeMinute = m
+                    if (BedService.running) { store.alarmAtMs = 0; BedService.send(this, BedService.ACTION_RESCHEDULE) }
+                    build()
+                }, store.wakeHour, store.wakeMinute, DateFormat.is24HourFormat(this)).apply { setTitle(R.string.wake_title) }.show()
+            }, Ui.lp(LinearLayout.LayoutParams.WRAP_CONTENT, top = Ui.dp(this, 8f)))
+            numberSetting(getString(R.string.alarm_window_setting), store.alarmWindowMin) {
+                store.alarmWindowMin = it
+                if (BedService.running) BedService.send(this, BedService.ACTION_RESCHEDULE)
+            }
+        }
+        switchSetting(getString(R.string.auto_bed_setting), getString(R.string.auto_bed_explain), store.autoBed) { on ->
+            store.autoBed = on
+            if (on) { askNotifications(); AutoBedCheck.arm(this) } else AutoBedCheck.disarm(this)
+            build()
+        }
+        if (store.autoBed) {
+            column.addView(Ui.button(this, getString(R.string.auto_hours, hourText(store.autoFromHour), hourText(store.autoToHour))) {
+                val is24 = DateFormat.is24HourFormat(this)
+                TimePickerDialog(this, { _, fh, _ ->
+                    TimePickerDialog(this, { _, th, _ ->
+                        store.autoFromHour = fh; store.autoToHour = th
+                        AutoBedCheck.arm(this)
+                        build()
+                    }, store.autoToHour, 0, is24).apply { setTitle(R.string.auto_to_title) }.show()
+                }, store.autoFromHour, 0, is24).apply { setTitle(R.string.auto_from_title) }.show()
+            }, Ui.lp(LinearLayout.LayoutParams.WRAP_CONTENT, top = Ui.dp(this, 8f)))
+        }
+
+        // ---- Heart rate
+        heartSection()
 
         // ---- Settings
         heading(getString(R.string.settings))
@@ -174,6 +246,57 @@ class TodayActivity : Activity() {
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = gap() })
         column.addView(row, Ui.lp(top = gap()))
         line(getString(R.string.sensors_hint), 13f, Ui.MUTED)
+    }
+
+    private fun clock(h: Int, m: Int): String = Fmt.time(this, java.time.LocalDate.now().atTime(h, m).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+
+    private fun heartText(): String = when {
+        HeartService.state == HeartService.Companion.State.NOT_A_STRAP -> getString(R.string.heart_not_strap)
+        HeartService.latest > 0 -> getString(R.string.heart_bpm, HeartService.latest)
+        HeartService.state == HeartService.Companion.State.CONNECTED -> getString(R.string.heart_waiting)
+        else -> getString(R.string.heart_connecting, store.heartName.ifEmpty { getString(R.string.heart_strap) })
+    }
+
+    private fun heartSection() {
+        heading(getString(R.string.heart))
+        heartLive = null
+        heartWasRunning = HeartService.running
+        if (!HeartService.hasBluetoothLe(this)) { line(getString(R.string.heart_no_ble), 14f, Ui.MUTED); return }
+        if (HeartService.running) {
+            heartLive = Ui.text(this, 26f).apply { text = heartText() }
+            column.addView(heartLive, Ui.lp(top = Ui.dp(this, 6f)))
+            column.addView(Ui.button(this, getString(R.string.heart_stop), filled = true) { HeartService.stop(this); build() },
+                Ui.lp(LinearLayout.LayoutParams.WRAP_CONTENT, top = Ui.dp(this, 10f)))
+        } else {
+            line(getString(R.string.heart_explain), 14f, Ui.MUTED)
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            if (store.heartDevice.isNotEmpty()) {
+                line(getString(R.string.heart_your_strap, store.heartName.ifEmpty { store.heartDevice }))
+                row.addView(Ui.button(this, getString(R.string.heart_start), filled = true) { startWorkout() })
+                row.addView(Ui.button(this, getString(R.string.heart_change)) { connectStrap() },
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = gap() })
+            } else row.addView(Ui.button(this, getString(R.string.heart_connect)) { connectStrap() })
+            column.addView(row, Ui.lp(top = Ui.dp(this, 10f)))
+        }
+        val workouts = store.workouts().takeLast(WORKOUTS_SHOWN).reversed()
+        for (w in workouts) line(getString(R.string.heart_workout, Fmt.dayShort(Days.key(w.startMs, ZoneId.systemDefault())), Fmt.time(this, w.startMs), w.minutes, w.average, w.max), 14f, Ui.MUTED)
+    }
+
+    /** Nearby devices is asked for only here, when someone chooses to connect a strap. */
+    private fun connectStrap() {
+        if (!HeartService.hasPermission(this)) { requestPermissions(HeartService.permissions(), REQ_HEART); return }
+        HeartPicker(this) { device ->
+            store.heartDevice = device.address
+            store.heartName = try { device.name ?: "" } catch (_: SecurityException) { "" }
+            build()
+        }.show()
+    }
+
+    private fun startWorkout() {
+        if (!HeartService.hasPermission(this)) { requestPermissions(HeartService.permissions(), REQ_HEART); return }
+        askNotifications()
+        HeartService.start(this, store.heartDevice)
+        build()
     }
 
     private fun hourText(h: Int): String = Fmt.time(this, java.time.LocalDate.now().atTime(h, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
@@ -263,5 +386,8 @@ class TodayActivity : Activity() {
     }
 
     @Deprecated("Framework callback")
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) = build()
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        build()
+        if (requestCode == REQ_HEART && HeartService.hasPermission(this)) connectStrap()
+    }
 }

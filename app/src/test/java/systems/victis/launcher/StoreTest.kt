@@ -60,4 +60,33 @@ class StoreTest {
         val s = store("rests" to "${now - 40 * h} ${now - 33 * h} 1")
         assertNull(s.newestRest(now))
     }
+
+    @Test fun floorsAddUpByDay() {
+        val s = store()
+        s.addFloors("2026-12-04", 2)
+        s.addFloors("2026-12-05", 3)
+        s.addFloors("2026-12-05", 1)
+        s.addFloors("2026-12-05", 0)
+        assertEquals(mapOf("2026-12-04" to 2, "2026-12-05" to 4), s.floors())
+    }
+
+    @Test fun workoutsKeepTheNewest() {
+        val s = store()
+        for (i in 1..40) s.addWorkout("${now + i} $i 120 160")
+        val w = s.workouts()
+        assertEquals(Store.KEEP_WORKOUTS, w.size)
+        assertEquals(Store.Workout(now + 40, 40, 120, 160), w.last())
+    }
+
+    @Test fun newSettingsHaveSafeDefaults() {
+        val s = store("wake_hour" to "seven", "alarm_window" to 500, "auto_from" to 99, "hr_device" to 5, "floors" to 3, "workouts" to "junk")
+        assertEquals(7, s.wakeHour)
+        assertEquals(60, s.alarmWindowMin)
+        assertEquals(23, s.autoFromHour)
+        assertEquals("", s.heartDevice)
+        assertFalse(s.smartAlarm)
+        assertFalse(s.autoBed)
+        assertEquals(emptyMap<String, Int>(), s.floors())
+        assertEquals(emptyList<Store.Workout>(), s.workouts())
+    }
 }

@@ -3,6 +3,7 @@ package systems.victis.launcher
 import android.content.Context
 import android.content.SharedPreferences
 import systems.victis.launcher.core.RestEstimator
+import systems.victis.launcher.core.SmartAlarm
 import systems.victis.launcher.core.RestEstimator.ScreenEvent
 import systems.victis.launcher.core.StepLedger
 
@@ -20,6 +21,10 @@ class Store(val prefs: SharedPreferences) {
         private const val RESTS = "rests"
         private const val NIGHTS = "nights"
         private const val FAVORITES = "favorites"
+        private const val FLOORS = "floors"
+        private const val WORKOUTS = "workouts"
+        const val KEEP_DAYS = 60
+        const val KEEP_WORKOUTS = 30
         const val KEEP_SCREEN_MS = 3L * 24 * 3_600_000
         const val KEEP_NIGHTS = 30
         const val KEEP_RESTS = 60
@@ -33,7 +38,11 @@ class Store(val prefs: SharedPreferences) {
             "goal" to 'i', "stride" to 'i', "all_day" to 'b', "move_reminders" to 'b',
             "remind_from" to 'i', "remind_to" to 'i', "last_reminder" to 'l', "bed_start" to 'l',
             "asked_steps" to 'b', "debug_fake_sensor" to 'b',
-            LEDGER to 's', SCREEN_LOG to 's', RESTS to 's', NIGHTS to 's', FAVORITES to 's',
+            "smart_alarm" to 'b', "wake_hour" to 'i', "wake_minute" to 'i', "alarm_window" to 'i', "alarm_at" to 'l',
+            "snooze_until" to 'l', "woke_at" to 'l', "woke_early" to 'i',
+            "auto_bed" to 'b', "auto_from" to 'i', "auto_to" to 'i', "bed_auto" to 'b', "auto_armed" to 'l',
+            "hr_device" to 's', "hr_name" to 's', "debug_auto_delay" to 'i',
+            LEDGER to 's', SCREEN_LOG to 's', RESTS to 's', NIGHTS to 's', FAVORITES to 's', FLOORS to 's', WORKOUTS to 's',
         )
     }
 
@@ -75,6 +84,93 @@ class Store(val prefs: SharedPreferences) {
     var askedSteps: Boolean
         get() = bool("asked_steps")
         set(v) = prefs.edit().putBoolean("asked_steps", v).apply()
+
+    // ---- Smart alarm ----
+    var smartAlarm: Boolean
+        get() = bool("smart_alarm")
+        set(v) = prefs.edit().putBoolean("smart_alarm", v).apply()
+    var wakeHour: Int
+        get() = int("wake_hour", 7).coerceIn(0, 23)
+        set(v) = prefs.edit().putInt("wake_hour", v.coerceIn(0, 23)).apply()
+    var wakeMinute: Int
+        get() = int("wake_minute", 0).coerceIn(0, 59)
+        set(v) = prefs.edit().putInt("wake_minute", v.coerceIn(0, 59)).apply()
+    /** How many minutes before the wake time the alarm may wake you if you're moving. */
+    var alarmWindowMin: Int
+        get() = int("alarm_window", 30).coerceIn(0, SmartAlarm.MAX_WINDOW_MIN)
+        set(v) = prefs.edit().putInt("alarm_window", v.coerceIn(0, SmartAlarm.MAX_WINDOW_MIN)).apply()
+    /** Tonight's wake time, set when bed mode starts with the smart alarm on. 0 when none. */
+    var alarmAtMs: Long
+        get() = long("alarm_at", 0)
+        set(v) = prefs.edit().putLong("alarm_at", v).apply()
+    var snoozeUntilMs: Long
+        get() = long("snooze_until", 0)
+        set(v) = prefs.edit().putLong("snooze_until", v).apply()
+    /** When the smart alarm last woke you, and how many minutes before the wake time. */
+    var wokeAtMs: Long
+        get() = long("woke_at", 0)
+        set(v) = prefs.edit().putLong("woke_at", v).apply()
+    var wokeEarlyMin: Int
+        get() = int("woke_early", 0).coerceAtLeast(0)
+        set(v) = prefs.edit().putInt("woke_early", v).apply()
+
+    // ---- Bed mode on its own ----
+    var autoBed: Boolean
+        get() = bool("auto_bed")
+        set(v) = prefs.edit().putBoolean("auto_bed", v).apply()
+    var autoFromHour: Int
+        get() = int("auto_from", 21).coerceIn(0, 23)
+        set(v) = prefs.edit().putInt("auto_from", v.coerceIn(0, 23)).apply()
+    var autoToHour: Int
+        get() = int("auto_to", 5).coerceIn(0, 23)
+        set(v) = prefs.edit().putInt("auto_to", v.coerceIn(0, 23)).apply()
+    /** True while tonight's bed mode was started on its own. */
+    var bedAuto: Boolean
+        get() = bool("bed_auto")
+        set(v) = prefs.edit().putBoolean("bed_auto", v).apply()
+    /** When the signs were first seen tonight (bed mode starts from here). 0 when not waiting. */
+    var autoArmedMs: Long
+        get() = long("auto_armed", 0)
+        set(v) = prefs.edit().putLong("auto_armed", v).apply()
+
+    // ---- Heart-rate strap ----
+    var heartDevice: String
+        get() = str("hr_device")
+        set(v) = prefs.edit().putString("hr_device", v).apply()
+    var heartName: String
+        get() = str("hr_name")
+        set(v) = prefs.edit().putString("hr_name", v).apply()
+
+    /** Workouts with a strap, newest last: "start minutes average max". */
+    data class Workout(val startMs: Long, val minutes: Int, val average: Int, val max: Int)
+
+    fun workouts(): List<Workout> =
+        str(WORKOUTS).lineSequence().mapNotNull { line ->
+            val p = line.split(' ')
+            if (p.size < 4) null else try {
+                Workout(p[0].toLong(), p[1].toInt(), p[2].toInt(), p[3].toInt())
+            } catch (_: NumberFormatException) { null }
+        }.toList()
+
+    fun addWorkout(line: String) {
+        val list = (str(WORKOUTS).lines().filter { it.isNotBlank() } + line).takeLast(KEEP_WORKOUTS)
+        prefs.edit().putString(WORKOUTS, list.joinToString("\n")).apply()
+    }
+
+    // ---- Floors climbed: "yyyy-mm-dd count" per line ----
+    fun floors(): Map<String, Int> =
+        str(FLOORS).lineSequence().mapNotNull { line ->
+            val p = line.split(' ')
+            if (p.size < 2) null else p[1].toIntOrNull()?.let { p[0] to it.coerceAtLeast(0) }
+        }.toMap()
+
+    fun addFloors(dayKey: String, n: Int) {
+        if (n <= 0) return
+        val map = floors().toMutableMap()
+        map[dayKey] = (map[dayKey] ?: 0) + n
+        prefs.edit().putString(FLOORS, map.toSortedMap().entries.toList().takeLast(KEEP_DAYS)
+            .joinToString("\n") { "${it.key} ${it.value}" }).apply()
+    }
 
     // ---- Steps ----
     fun ledger(): StepLedger = StepLedger.load(str(LEDGER))

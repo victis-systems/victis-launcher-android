@@ -15,6 +15,8 @@ class MotionNight(val startMs: Long) {
     companion object {
         /** Movement (m/s², gravity removed) that counts as a move. */
         const val MOVE_THRESHOLD = 0.12f
+        /** Turning (rad/s) from the gyroscope that counts as a move: rolling over, shifting. */
+        const val ROTATE_THRESHOLD = 0.15f
         /** How fast the gravity estimate follows the readings (0..1). */
         const val GRAVITY_ALPHA = 0.9f
         const val LIGHT_MAX = 5
@@ -65,6 +67,19 @@ class MotionNight(val startMs: Long) {
         val minute = m.toInt()
         while (counts.size <= minute) counts += 0
         if (move > MOVE_THRESHOLD) counts[minute] = counts[minute] + 1
+    }
+
+    /**
+     * Adds one gyroscope reading taken at [timeMs]. Turning catches small shifts (a roll of the
+     * shoulder, a turned head on the pillow) that hardly move the phone up and down.
+     */
+    fun addRotation(timeMs: Long, x: Float, y: Float, z: Float) {
+        samples++
+        val m = (timeMs - startMs) / 60_000L
+        if (m < 0 || m >= MAX_MINUTES) return
+        val minute = m.toInt()
+        while (counts.size <= minute) counts += 0
+        if (sqrt(x * x + y * y + z * z) > ROTATE_THRESHOLD) counts[minute] = counts[minute] + 1
     }
 
     /** Pads the night with still minutes up to [timeMs] (no readings arrive while nothing moves). */

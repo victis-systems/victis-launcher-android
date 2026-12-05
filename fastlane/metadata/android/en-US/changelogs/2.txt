@@ -1,0 +1,6 @@
+• Floors climbed, from the barometer, with all-day counting.
+• Smart alarm in bed mode: buzzes you awake while you're moving, before your wake time. Vibration only.
+• Bed mode can start on its own: charging, dark room, phone face down, in the hours you pick.
+• Bed mode uses the gyroscope too, if your phone has one.
+• Heart rate from a Bluetooth strap during workouts. No account.
+• Move reminders buzz instead of making a sound.

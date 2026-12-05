@@ -64,4 +64,13 @@ class MotionNightTest {
         n.closeAt(start + 10L * 365 * 86_400_000L)
         assertEquals(MotionNight.MAX_MINUTES, n.minutes().length)
     }
+
+    @Test fun rollingOverCountsFromTheGyroscope() {
+        val n = MotionNight(start)
+        // Minute 0: lying still, tiny drift. Minute 1: rolling over, 0.5 rad/s for two seconds.
+        for (i in 0 until 300) n.addRotation(start + i * 200L, 0.01f, 0.01f, 0f)
+        for (i in 0 until 10) n.addRotation(start + 60_000L + i * 200L, 0.5f, 0f, 0.1f)
+        n.closeAt(start + 2 * 60_000L)
+        assertEquals(listOf(0, 10), n.counts)
+    }
 }

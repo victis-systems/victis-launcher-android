@@ -13,17 +13,35 @@ import android.os.Build
 object Notes {
     const val CH_COUNTING = "counting"
     const val CH_BED = "bed"
-    const val CH_MOVE = "move"
+    /** Move reminders buzz and make no sound. (The first version's "move" channel made a sound.) */
+    const val CH_MOVE = "move_buzz"
+    private const val CH_MOVE_OLD = "move"
+    const val CH_ALARM = "alarm"
+    const val CH_HEART = "heart"
     const val ID_COUNTING = 1
     const val ID_BED = 2
     const val ID_MOVE = 3
     const val ID_SENSORS_OFF = 4
+    const val ID_ALARM = 5
+    const val ID_HEART = 6
 
     fun channels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(NotificationChannel(CH_COUNTING, context.getString(R.string.ch_counting), NotificationManager.IMPORTANCE_MIN))
         nm.createNotificationChannel(NotificationChannel(CH_BED, context.getString(R.string.ch_bed), NotificationManager.IMPORTANCE_LOW))
-        nm.createNotificationChannel(NotificationChannel(CH_MOVE, context.getString(R.string.ch_move), NotificationManager.IMPORTANCE_DEFAULT))
+        nm.deleteNotificationChannel(CH_MOVE_OLD)
+        nm.createNotificationChannel(NotificationChannel(CH_MOVE, context.getString(R.string.ch_move), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            setSound(null, null)
+            enableVibration(true)
+            vibrationPattern = Buzz.MOVE_PATTERN
+        })
+        // The alarm buzzes on its own (see Buzz), so the notification itself is silent and still.
+        nm.createNotificationChannel(NotificationChannel(CH_ALARM, context.getString(R.string.ch_alarm), NotificationManager.IMPORTANCE_HIGH).apply {
+            setSound(null, null)
+            enableVibration(false)
+            setBypassDnd(true)
+        })
+        nm.createNotificationChannel(NotificationChannel(CH_HEART, context.getString(R.string.ch_heart), NotificationManager.IMPORTANCE_LOW))
     }
 
     fun canPost(context: Context): Boolean =
@@ -46,6 +64,10 @@ object Notes {
             .setContentIntent(openToday(context))
             .setShowWhen(!ongoing)
             .build()
+
+    fun cancel(context: Context, id: Int) {
+        context.getSystemService(NotificationManager::class.java)?.cancel(id)
+    }
 
     fun post(context: Context, id: Int, n: Notification) {
         if (!canPost(context)) return

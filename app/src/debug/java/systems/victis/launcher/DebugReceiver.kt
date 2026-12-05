@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import java.io.File
 import java.time.LocalTime
+import systems.victis.launcher.core.HeartRate
 import systems.victis.launcher.core.RestEstimator.ScreenEvent
 
 /**
@@ -17,6 +18,14 @@ import systems.victis.launcher.core.RestEstimator.ScreenEvent
  *       (last walk an hour ago, reminder hours around now, then the all-day counter checks at once)
  *   adb shell am broadcast -a systems.victis.launcher.debug.BACKUP -n systems.victis.launcher/.DebugReceiver
  *       (saves a backup, wipes everything, loads it back, and answers "ok" if nothing changed)
+ *   ... debug.FLOORS --ef hpa 1013.2 [--el time <ms>]   one barometer reading, for an emulator with no barometer
+ *   ... debug.ALARM --el at <ms> --ei window <min>      tonight's smart alarm, then bed mode reschedules
+ *                                                        (--ez on false turns the smart alarm off)
+ *   ... debug.AUTOBED --ei delay <s>                     auto bed on, hours around now, checks <s> seconds apart
+ *   ... debug.AUTOBED_HOURS_OUT                          auto bed hours moved away from now
+ *   ... debug.HEART_START                                a workout with no strap; readings come from HEART
+ *   ... debug.HEART --es hex "00 78" [--el time <ms>]    one Heart Rate Measurement value, as a strap sends it
+ *   ... debug.HEART_STOP                                 ends the workout and saves it
  */
 class DebugReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -44,6 +53,35 @@ class DebugReceiver : BroadcastReceiver() {
                 context.startForegroundService(Intent(context, StepService::class.java).setAction(StepService.ACTION_CHECK_NOW))
             }
             "systems.victis.launcher.debug.BACKUP" -> { resultData = backupRoundTrip(context); return }
+            "systems.victis.launcher.debug.FLOORS" -> Floors.reading(context, time, intent.getFloatExtra("hpa", 1013.25f))
+            "systems.victis.launcher.debug.ALARM" -> {
+                val store = Store(context)
+                store.smartAlarm = intent.getBooleanExtra("on", true)
+                store.alarmWindowMin = intent.getIntExtra("window", 30)
+                store.alarmAtMs = intent.getLongExtra("at", now + 30 * 60_000L)
+                store.snoozeUntilMs = 0
+                store.wokeAtMs = 0
+                store.wokeEarlyMin = 0
+                if (BedService.running) context.startService(Intent(context, BedService::class.java).setAction(BedService.ACTION_RESCHEDULE))
+            }
+            "systems.victis.launcher.debug.AUTOBED" -> {
+                val store = Store(context)
+                val hour = LocalTime.now().hour
+                store.autoFromHour = (hour + 23) % 24
+                store.autoToHour = (hour + 2) % 24
+                store.prefs.edit().putInt("debug_auto_delay", intent.getIntExtra("delay", 8)).commit()
+                store.autoBed = true
+                AutoBedCheck.arm(context)
+            }
+            "systems.victis.launcher.debug.AUTOBED_HOURS_OUT" -> {
+                val store = Store(context)
+                val hour = LocalTime.now().hour
+                store.autoFromHour = (hour + 3) % 24
+                store.autoToHour = (hour + 5) % 24
+            }
+            "systems.victis.launcher.debug.HEART_START" -> HeartService.startFake(context)
+            "systems.victis.launcher.debug.HEART" -> HeartService.measurement(HeartRate.hex(intent.getStringExtra("hex") ?: ""), time)
+            "systems.victis.launcher.debug.HEART_STOP" -> HeartService.stop(context)
         }
         Home.refresh()
         resultData = "ok"

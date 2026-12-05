@@ -13,6 +13,13 @@
                 <action android:name="systems.victis.launcher.debug.CLEAR" />
                 <action android:name="systems.victis.launcher.debug.REMIND" />
                 <action android:name="systems.victis.launcher.debug.BACKUP" />
+                <action android:name="systems.victis.launcher.debug.FLOORS" />
+                <action android:name="systems.victis.launcher.debug.ALARM" />
+                <action android:name="systems.victis.launcher.debug.AUTOBED" />
+                <action android:name="systems.victis.launcher.debug.AUTOBED_HOURS_OUT" />
+                <action android:name="systems.victis.launcher.debug.HEART_START" />
+                <action android:name="systems.victis.launcher.debug.HEART" />
+                <action android:name="systems.victis.launcher.debug.HEART_STOP" />
             </intent-filter>
         </receiver>
     </application>

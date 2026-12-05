@@ -247,7 +247,9 @@ class HomeActivity : Activity() {
             }
             else -> {
                 stepsText.text = getString(R.string.steps_count, number.format(today))
-                goalText.text = getString(R.string.steps_goal, number.format(goal))
+                val floors = store.floors()[java.time.LocalDate.now(ZoneId.systemDefault()).toString()] ?: 0
+                goalText.text = if (floors > 0) getString(R.string.steps_goal_floors, number.format(goal), resources.getQuantityString(R.plurals.floors, floors, floors))
+                else getString(R.string.steps_goal, number.format(goal))
                 progress.visibility = View.VISIBLE
                 progress.fraction = today / goal.toFloat()
             }

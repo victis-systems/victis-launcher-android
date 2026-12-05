@@ -21,6 +21,23 @@
         tools:ignore="ProtectedPermissions" />
     <!-- The Uninstall item in an app's menu. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Move reminders and the smart alarm buzz instead of making a sound. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Keeps the phone awake for the smart alarm's last few minutes, only while the alarm is set. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- The smart alarm rings at the wake time you set. An alarm app's permission. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <!-- Shows the smart alarm over the lock screen. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Optional heart-rate strap. Android 12 and newer ask for Nearby devices only when you connect one,
+         and Android is told the search is never used to find your location. Android 10 and 11 use
+         straps already paired, so no location permission is ever asked for. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="31" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
     <!-- A launcher has to see every app that can be opened. -->
     <queries>
@@ -32,6 +49,11 @@
 
     <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
     <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false" />
+    <uses-feature android:name="android.hardware.sensor.barometer" android:required="false" />
+    <uses-feature android:name="android.hardware.sensor.gyroscope" android:required="false" />
+    <uses-feature android:name="android.hardware.sensor.light" android:required="false" />
+    <uses-feature android:name="android.hardware.sensor.proximity" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
 
     <application
         android:name=".VictisApp"
@@ -77,6 +99,25 @@
             android:name=".BedService"
             android:exported="false"
             android:foregroundServiceType="health" />
+
+        <activity
+            android:name=".AlarmActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:taskAffinity=""
+            android:theme="@style/Today" />
+
+        <service
+            android:name=".HeartService"
+            android:exported="false"
+            android:foregroundServiceType="health" />
+
+        <receiver
+            android:name=".AlarmReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".BootReceiver"

@@ -13,7 +13,8 @@ STEPS
 
 • Counts your steps with the phone's own step counter, the same chip fitness apps use.
 • Shows today's steps against your goal, about how far you walked, and the last 7 days.
-• Optional all-day counting adds minutes of brisk walking and a gentle reminder to move after an hour of sitting, only during the hours you pick.
+• Optional all-day counting adds minutes of brisk walking and a gentle reminder to move after an hour of sitting, only during the hours you pick. The reminder buzzes and makes no sound.
+• Counts floors climbed if your phone has a barometer. Lifts and weather changes aren't counted.
 
 REST
 
@@ -26,15 +27,24 @@ BED MODE
 
 • Tap Going to sleep and leave the phone on your bed. The motion sensor notes how much you move each minute.
 • In the morning tap I'm up and see how long it took to settle and how restless the night was.
+• It uses the motion sensor and, if your phone has one, the gyroscope, which notices rolling over.
 • It shows how still you were. It doesn't pretend to measure sleep stages, which a phone can't do.
+• Smart alarm: pick a wake time and how early it may wake you. If you're moving around in that window, it buzzes you awake then, when sleep is light. It always wakes you by the wake time. Vibration only, no sound, and it works over the lock screen.
+• Optional: bed mode can start on its own when the phone is charging in a dark room, face down or covered, during the hours you pick. It checks twice a few minutes apart, and stops when you unplug in the morning.
+
+HEART RATE
+
+• Connect a standard Bluetooth heart-rate strap and see your heart rate during a workout, then the workout's length, average and highest rate.
+• It talks to the strap directly with the standard heart-rate profile. No account and no app from the strap's maker.
+• Android asks for Nearby devices only when you connect a strap. Victis Launcher tells Android it never uses Bluetooth to find your location, and never asks for location.
 
 NO TRACKING
 
-Victis Launcher has no internet permission, so it can't send anything anywhere. There are no ads, no analytics, no account and no Google services. Back up your history to a file you choose, and load it on a new phone.
+Victis Launcher has no internet permission, so it can't send anything anywhere. It never uses the microphone or location. There are no ads, no analytics, no account and no Google services. Back up your history to a file you choose, and load it on a new phone.
 
 WHAT MAKES IT DIFFERENT
 
-Based on a search of F-Droid's public library on 12/4/2026, we found no other launcher that counts steps, works out rest from screen time, and tracks bed movement right on the home screen. Victis Launcher does it with no internet permission, no account, no tracking and no Google services.
+Based on a search of F-Droid's public library on 12/4/2026, we found no other launcher that counts steps, works out rest from screen time, and tracks bed movement right on the home screen. The floors, smart alarm, automatic bed mode and heart-rate strap support were added later and weren't part of that search. Victis Launcher does it with no internet permission, no account, no tracking and no Google services.
 
 FREE
 
