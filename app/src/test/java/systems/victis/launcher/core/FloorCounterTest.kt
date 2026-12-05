@@ -62,4 +62,13 @@ class FloorCounterTest {
         // The sensor was off, and the next reading is 10 m up: unknown how, so not counted.
         assertEquals(0, c.add(start + 10 * 60_000L, hPa(10.0)))
     }
+
+    @Test fun aLiftAfterSomeStairsIsNotCounted() {
+        val c = FloorCounter()
+        // Stairs to 11.7 m (3 floors and most of a fourth), then a lift 10 m further up.
+        var floors = climb(c, start, 0.0, 0.4, 29)
+        assertEquals(3, floors)
+        for (i in 1..20) floors += c.add(start + 29_000L + i * 1000L, hPa(21.6))
+        assertEquals(3, floors)
+    }
 }

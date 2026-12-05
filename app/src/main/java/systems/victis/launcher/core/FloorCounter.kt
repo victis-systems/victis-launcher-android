@@ -59,9 +59,14 @@ class FloorCounter {
         if (rise < FLOOR_M) return 0
         val floors = (rise / FLOOR_M).toInt()
         val took = timeMs - times[low]
+        // The last floor alone must be at stairs speed too, or a lift ride straight after a
+        // half-climbed flight would be counted from where the stairs began.
+        var last = low
+        for (i in heights.indices) if (heights[i] <= smooth - FLOOR_M) last = i
+        val tookLast = timeMs - times[last]
         // Start the next floor from here, counted or not.
         times.clear(); heights.clear()
         times.addLast(timeMs); heights.addLast(smooth)
-        return if (took >= MIN_MS_PER_FLOOR * floors) floors else 0
+        return if (took >= MIN_MS_PER_FLOOR * floors && tookLast >= MIN_MS_PER_FLOOR) floors else 0
     }
 }

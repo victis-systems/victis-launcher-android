@@ -24,7 +24,7 @@ import systems.victis.launcher.core.RestEstimator.ScreenEvent
  *   ... debug.AUTOBED --ei delay <s>                     auto bed on, hours around now, checks <s> seconds apart
  *   ... debug.AUTOBED_HOURS_OUT                          auto bed hours moved away from now
  *   ... debug.HEART_START                                a workout with no strap; readings come from HEART
- *   ... debug.HEART --es hex "00 78" [--el time <ms>]    one Heart Rate Measurement value, as a strap sends it
+ *   ... debug.HEART --es hex 0078 [--el time <ms>]    one Heart Rate Measurement value, as a strap sends it
  *   ... debug.HEART_STOP                                 ends the workout and saves it
  */
 class DebugReceiver : BroadcastReceiver() {

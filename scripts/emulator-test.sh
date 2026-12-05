@@ -319,13 +319,13 @@ adb emu power ac on >/dev/null 2>&1
 hook HEART_START; sleep 3
 if service_up HeartService; then pass "21 a workout starts"; else fail "21 a workout starts"; fi
 T=$(device_ms)
-hook HEART --es hex "00 78" --el time $((T - 300000))
-hook HEART --es hex "00 82" --el time $((T - 200000))
-hook HEART --es hex "01 96 00" --el time $((T - 100000))
-hook HEART --es hex "00 8c" --el time "$T"
+hook HEART --es hex 0078 --el time $((T - 300000))
+hook HEART --es hex 0082 --el time $((T - 200000))
+hook HEART --es hex 019600 --el time $((T - 100000))
+hook HEART --es hex 008c --el time "$T"
 XML=$(find_on_today 'HEART RATE')
 if has "$XML" '140 bpm'; then pass "21b Today shows the heart rate"; else fail "21b Today shows the heart rate"; seen "$XML"; fi
-hook HEART --es hex "00 96"
+hook HEART --es hex 0096
 XML=$(ui 2)
 if has "$XML" '150 bpm'; then pass "21c it updates live"; else fail "21c it updates live"; seen "$XML"; fi
 shot 21-heart
