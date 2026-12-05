@@ -84,9 +84,12 @@ if has "$XML" 'text="TODAY"' && has "$XML" 'text="All apps"'; then pass "3 home 
 shot 03-home
 
 # 4. Steps: first reading sets the baseline, the second adds 3,500
-NOW=$(( $(date +%s) * 1000 ))
+# Both readings on the same day: a run just after midnight waits until ten minutes past.
+SOD=$(( 10#$(sh date +%H) * 3600 + 10#$(sh date +%M) * 60 + 10#$(sh date +%S) ))
+[ "$SOD" -lt 660 ] && { echo "      just after midnight on the emulator: waiting $((660 - SOD)) s"; sleep $((660 - SOD)); }
+NOW=$(device_ms)
 BOOT=$(( NOW - 6 * 3600000 ))
-hook STEPS --el count 1000 --el time $(( NOW - 3600000 )) --el boot $BOOT
+hook STEPS --el count 1000 --el time $(( NOW - 600000 )) --el boot $BOOT
 hook STEPS --el count 4500 --el time $NOW --el boot $BOOT
 XML=$(ui 2)
 if has "$XML" '3,500 steps'; then pass "4 counts 3,500 steps"; else fail "4 counts 3,500 steps"; fi
