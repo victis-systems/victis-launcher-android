@@ -2,7 +2,7 @@
 
 A free Android home screen with Victis built in: it counts your steps, works out your rest, and has a bed mode, all from the phone's own sensors. No separate apps, no watch, no account, and no internet permission.
 
-Made for F-Droid. GPL-3.0.
+Made for F-Droid.
 
 ## What it does
 
