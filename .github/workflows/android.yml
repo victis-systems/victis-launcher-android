@@ -1,4 +1,5 @@
-# Builds the debug APK, runs the logic tests, checks the app asks for no internet permission,
+# Builds the debug APK, runs the logic tests, checks the app asks only for the expected permissions
+# (the internet permission is there only for Report a bug),
 # then runs the emulator check (scripts/emulator-test.sh) on an Android emulator.
 # Nothing here signs, uploads or uses any secret.
 name: Android build and emulator check
@@ -33,11 +34,13 @@ jobs:
       - name: Build and test
         run: ./gradlew --no-daemon assembleDebug testDebugUnitTest
 
-      - name: No internet permission
+      # Derek, 2026-12-07: "add the internet permission and say internet permission is optional for all these apps.
+      # It only is ever needed for you to send us a bug report". So INTERNET is expected, for Report a bug only.
+      - name: Internet only for Report a bug
         run: |
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
           "$AAPT2" dump permissions app/build/outputs/apk/debug/app-debug.apk | tee permissions.txt
-          if grep -q "android.permission.IN""TERNET" permissions.txt; then echo "::error::The app asks for INTERNET"; exit 1; fi
+          if grep -q "android.permission.IN""TERNET" permissions.txt && ! grep -q "android.permission.ACCESS_NETWORK_STATE" permissions.txt; then echo "::error::INTERNET without Report a bug's ACCESS_NETWORK_STATE"; exit 1; fi
 
       - name: Enable KVM
         run: |

@@ -93,6 +93,7 @@ class HomeActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        systems.victis.reportbug.BugReport.configure(this, "victis-launcher-android", "Victis Launcher")
         store = Store(this)
         buildViews()
         setContentView(root)

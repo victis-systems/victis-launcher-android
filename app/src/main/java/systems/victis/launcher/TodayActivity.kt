@@ -246,6 +246,8 @@ class TodayActivity : Activity() {
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = gap() })
         column.addView(row, Ui.lp(top = gap()))
         line(getString(R.string.sensors_hint), 13f, Ui.MUTED)
+        line(getString(R.string.report_bug_line), 13f, Ui.MUTED)
+        column.addView(Ui.button(this, getString(R.string.report_bug)) { systems.victis.reportbug.BugReport.open(this) }, Ui.lp(top = gap()))
     }
 
     private fun clock(h: Int, m: Int): String = Fmt.time(this, java.time.LocalDate.now().atTime(h, m).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())

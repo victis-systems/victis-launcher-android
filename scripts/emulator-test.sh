@@ -66,12 +66,12 @@ echo "Device Android SDK $SDK"
 # 1. Install
 if adb install -r -g "$APK" >/dev/null; then pass "1 installs"; else fail "1 installs"; echo "Can't go on without the app."; exit 1; fi
 
-# 2. No internet permission, and only the permissions we expect
+# 2. Only the permissions we expect. The internet permission is there only for Report a bug.
+# Derek, 2026-12-07: "add the internet permission and say internet permission is optional for all these apps.
+# It only is ever needed for you to send us a bug report".
 PERMS=$(sh dumpsys package $PKG | sed -n '/requested permissions:/,/install permissions:/p')
-NET_PERM="android.permission.IN""TERNET"  # split so the F-Droid check does not read this test as the app using it
-if has "$PERMS" "$NET_PERM"; then fail "2 has no INTERNET permission"; else pass "2 has no INTERNET permission"; fi
-EXTRA=$(grep -o 'android.permission.[A-Z_]*' <<<"$PERMS" | sort -u | grep -v -x -E 'android.permission.(ACTIVITY_RECOGNITION|FOREGROUND_SERVICE|FOREGROUND_SERVICE_HEALTH|HIGH_SAMPLING_RATE_SENSORS|POST_NOTIFICATIONS|RECEIVE_BOOT_COMPLETED|PACKAGE_USAGE_STATS|REQUEST_DELETE_PACKAGES|VIBRATE|WAKE_LOCK|USE_EXACT_ALARM|SCHEDULE_EXACT_ALARM|USE_FULL_SCREEN_INTENT|BLUETOOTH|BLUETOOTH_SCAN|BLUETOOTH_CONNECT)' || true)
-if [ -z "$EXTRA" ]; then pass "2b asks only for the expected permissions"; else fail "2b unexpected permissions: $EXTRA"; fi
+EXTRA=$(grep -o 'android.permission.[A-Z_]*' <<<"$PERMS" | sort -u | grep -v -x -E 'android.permission.(IN''TERNET|ACCESS_NETWORK_STATE|ACTIVITY_RECOGNITION|FOREGROUND_SERVICE|FOREGROUND_SERVICE_HEALTH|HIGH_SAMPLING_RATE_SENSORS|POST_NOTIFICATIONS|RECEIVE_BOOT_COMPLETED|PACKAGE_USAGE_STATS|REQUEST_DELETE_PACKAGES|VIBRATE|WAKE_LOCK|USE_EXACT_ALARM|SCHEDULE_EXACT_ALARM|USE_FULL_SCREEN_INTENT|BLUETOOTH|BLUETOOTH_SCAN|BLUETOOTH_CONNECT)' || true)
+if [ -z "$EXTRA" ]; then pass "2 asks only for the expected permissions"; else fail "2 unexpected permissions: $EXTRA"; fi
 
 # 3. Becomes the home screen
 sh cmd role add-role-holder --user 0 android.app.role.HOME $PKG >/dev/null 2>&1
