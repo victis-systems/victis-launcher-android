@@ -14,7 +14,7 @@ object VictisCatalog {
 
     enum class Group(val title: String) {
         ALL_IN_ONE("All in one"),
-        MONEY("Money, work and home"),
+        MONEY("Money and home"),
         HEALTH("Health and care"),
         EVERYDAY("Everyday"),
     }
@@ -46,9 +46,6 @@ object VictisCatalog {
         VictisApp("Payday Life", "systems.victis.paydaylife",
             "Log shifts, breaks, overtime and tips, and see your next paycheck and the bills before it.",
             Group.MONEY, "$SITE/apk/payday-life.apk", "https://payday-life.victis.systems/"),
-        VictisApp("Job Hunt Life", "systems.victis.jobhuntlife",
-            "Track every job you apply for, build a resume with simple forms, and write cover letters. Works offline.",
-            Group.MONEY, "https://job-hunt-life.victis.systems/", "https://job-hunt-life.victis.systems/", webOnly = true),
         VictisApp("Home and Warranty Life", "systems.victis.homewarrantylife",
             "A photo, receipt and warranty date for each thing you own, with a reminder before it runs out.",
             Group.MONEY, "$SITE/apk/home-warranty-life.apk", "https://home-warranty-life.victis.systems/"),

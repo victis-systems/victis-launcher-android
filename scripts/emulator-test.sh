@@ -403,7 +403,7 @@ for n in "${NAMES[@]}"; do has "$XML" "text=\"$n\"" || MISSING="$MISSING $n,"; d
 if [ -z "$MISSING" ] && [ "$VICTIS_COUNT" -gt 0 ]; then pass "22c shelf lists all $VICTIS_COUNT Victis apps"; else fail "22c shelf is missing:$MISSING"; seen "$XML"; fi
 if has "$XML" 'On your phone'; then fail "22d nothing shows as installed yet"; else pass "22d nothing shows as installed yet"; fi
 PRIV=""
-for w in 'text="Pro' 'Analyze' 'Dream' 'Legacy'; do has "$XML" "$w" && PRIV="$PRIV $w"; done
+for w in 'text="Pro' 'Analyze' 'Dream' 'Job Hunt' 'Legacy'; do has "$XML" "$w" && PRIV="$PRIV $w"; done
 if [ -z "$PRIV" ]; then pass "22e shelf shows nothing private"; else fail "22e shelf shows something private:$PRIV"; fi
 # Get hands the link to a browser (or says there is none). The launcher itself never downloads.
 adb logcat -c
@@ -417,13 +417,6 @@ if has "$(sh dumpsys activity activities)" "victis.systems/apk/budget-life.apk" 
   if adb logcat -d | grep -q 'dat=https://victis.systems/'; then pass "22g the link goes to victis.systems"; else echo "      (could not read the link from the system log)"; fi
 fi
 shot 22-get
-# A web-only app: Get opens its web version in the browser
-adb logcat -c
-open_shelf
-tap_desc "Get Job Hunt Life" || { echo "      Get Job Hunt Life not found"; seen "$(ui 1)"; }
-sleep 3
-GOT=$(adb logcat -d -s VictisApps | grep 'get systems.victis.jobhuntlife')
-if has "$GOT" 'opened in browser' || has "$GOT" 'no browser'; then pass "22n Get opens Job Hunt Life's web version ($(sed 's/.*: //' <<<"$GOT" | tail -1))"; else fail "22n Get opens Job Hunt Life's web version"; fi
 # Try to break it: tap Get many times fast, and rotate the screen
 open_shelf
 B=$(grep -o 'content-desc="Get Victis Life"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' <<<"$(ui 1)" | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]')

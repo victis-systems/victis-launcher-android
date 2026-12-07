@@ -43,7 +43,7 @@ class VictisCatalogTest {
     }
 
     @Test fun nothingPrivateIsListed() {
-        val privateWords = listOf("pro", "analyze", "brain", "dream", "sleep", "dev", "legacy")
+        val privateWords = listOf("pro", "analyze", "brain", "dream", "sleep", "dev", "job hunt", "legacy")
         for (a in apps) {
             val words = a.name.lowercase()
             for (w in privateWords) assertFalse("${a.name} looks like a private app ($w)", Regex("""\b$w\b""").containsMatchIn(words))
