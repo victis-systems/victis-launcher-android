@@ -363,7 +363,31 @@ VICTIS_APPS="Victis Life|Budget Life|Payday Life|Home and Warranty Life|Workout 
 for p in life budgetlife paydaylife homewarrantylife workoutlife nutritionlife restlife doctorvisitlife caregiverlife petlife buslife plantcare dashcam; do
   sh pm uninstall systems.victis.$p >/dev/null 2>&1  # start from a phone with none of them
 done
-adb shell input keyevent KEYCODE_HOME
+open_shelf() { adb shell input keyevent KEYCODE_HOME; sleep 1; adb shell input keyevent KEYCODE_HOME; tap_text "Victis apps"; sleep 1; }
+# A stand-in for a Victis app, made here with the SDK's own tools: a manifest with no code whose launcher
+# activity is Android's plain Activity. Used when the real APK can't be downloaded where the check runs.
+make_stub() {
+  local pkg=$1 dir=$2 bt jar
+  bt=$(ls -d "${ANDROID_HOME:-/nonexistent}"/build-tools/*/ 2>/dev/null | sort -V | tail -1)
+  jar=$(ls "${ANDROID_HOME:-/nonexistent}"/platforms/*/android.jar 2>/dev/null | sort -V | tail -1)
+  [ -n "$bt" ] && [ -n "$jar" ] || return 1
+  cat > "$dir/AndroidManifest.xml" <<MANIFEST
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="$pkg">
+  <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34" />
+  <application android:hasCode="false" android:label="Stub">
+    <activity android:name="android.app.Activity" android:exported="true">
+      <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+    </activity>
+  </application>
+</manifest>
+MANIFEST
+  "$bt/aapt2" link -o "$dir/u.apk" --manifest "$dir/AndroidManifest.xml" -I "$jar" >/dev/null 2>&1 || return 1
+  "$bt/zipalign" -f 4 "$dir/u.apk" "$dir/a.apk" >/dev/null 2>&1 || return 1
+  keytool -genkeypair -keystore "$dir/k.jks" -storepass stubstub -keypass stubstub -alias stub -keyalg RSA -keysize 2048 \
+    -validity 1 -dname CN=stub >/dev/null 2>&1 || return 1
+  "$bt/apksigner" sign --ks "$dir/k.jks" --ks-pass pass:stubstub --out "$dir/plant.apk" "$dir/a.apk" >/dev/null 2>&1
+}
+open_shelf; adb shell input keyevent KEYCODE_HOME
 XML=$(ui 2)
 if has "$XML" 'text="Victis apps"'; then pass "22 home screen has Victis apps"; else fail "22 home screen has Victis apps"; seen "$XML"; fi
 if pm_list=$(sh pm list packages systems.victis.) && [ "$(grep -c . <<<"$pm_list")" -eq 1 ]; then pass "22b no Victis app comes with the launcher"; else fail "22b no Victis app comes with the launcher: $pm_list"; fi
@@ -380,7 +404,8 @@ for w in 'text="Pro' 'Analyze' 'Dream' 'Job Hunt' 'Legacy'; do has "$XML" "$w" &
 if [ -z "$PRIV" ]; then pass "22e shelf shows nothing private"; else fail "22e shelf shows something private:$PRIV"; fi
 # Get hands the link to a browser (or says there is none). The launcher itself never downloads.
 adb logcat -c
-tap_desc "Get Budget Life" || echo "      Get Budget Life not found"
+open_shelf
+tap_desc "Get Budget Life" || { echo "      Get Budget Life not found"; seen "$(ui 1)"; }
 sleep 3
 GOT=$(adb logcat -d -s VictisApps | grep 'get systems.victis.budgetlife')
 if has "$GOT" 'opened in browser' || has "$GOT" 'no browser'; then pass "22f Get hands Budget Life's download to the browser ($(sed 's/.*: //' <<<"$GOT" | tail -1))"; else fail "22f Get does something"; fi
@@ -390,32 +415,34 @@ if has "$(sh dumpsys activity activities)" "victis.systems/apk/budget-life.apk" 
 fi
 shot 22-get
 # Try to break it: tap Get many times fast, and rotate the screen
-adb shell input keyevent KEYCODE_BACK; sleep 1
-am_shelf() { sh am start -n $PKG/.VictisAppsActivity >/dev/null 2>&1; }
-am_shelf; sleep 2
+open_shelf
 B=$(grep -o 'content-desc="Get Victis Life"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' <<<"$(ui 1)" | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]')
 if [ -n "$B" ]; then read -r x1 y1 x2 y2 < <(tr -s '[],' ' ' <<<"$B"); for _ in 1 2 3 4 5 6; do adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); done; fi
-sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 1; am_shelf
+sleep 2; adb logcat -d -s VictisApps | grep -c 'get systems.victis.life' | sed 's/^/      fast taps handled: /'
+open_shelf
 sh settings put system accelerometer_rotation 0; sh settings put system user_rotation 1; sleep 2
 XML=$(ui 2); sh settings put system user_rotation 0; sleep 1
-if has "$XML" 'text="Victis apps"'; then pass "22h shelf survives fast taps and turning the phone"; else fail "22h shelf survives fast taps and turning the phone"; seen "$XML"; fi
+if has "$XML" 'text="Victis apps"' && has "$XML" 'text="Victis Life"'; then pass "22h shelf survives fast taps and turning the phone"; else fail "22h shelf survives fast taps and turning the phone"; seen "$XML"; fi
 # A real Victis app from victis.systems: installed, the shelf shows Open, Open starts it, removed shows Get again
 APKDIR=$(mktemp -d)
-if curl -fsSL --max-time 120 -o "$APKDIR/plant.apk" https://victis.systems/apk/plant-care-life.apk && [ "$(head -c 2 "$APKDIR/plant.apk")" = "PK" ]; then
-  if adb install -r "$APKDIR/plant.apk" >/dev/null 2>&1; then pass "22i Plant Care Life from victis.systems installs"; else fail "22i Plant Care Life from victis.systems installs"; fi
-  am_shelf; XML=$(shelf_text)
+SRC=""
+if curl -fsSL --max-time 120 -o "$APKDIR/plant.apk" https://victis.systems/apk/plant-care-life.apk && [ "$(head -c 2 "$APKDIR/plant.apk")" = "PK" ]; then SRC="the real APK from victis.systems"
+elif make_stub systems.victis.plantcare "$APKDIR"; then SRC="a stand-in with Plant Care Life's package (victis.systems not reachable here)"; fi
+if [ -n "$SRC" ]; then
+  if adb install -r "$APKDIR/plant.apk" >/dev/null 2>&1; then pass "22i Plant Care Life installs ($SRC)"; else fail "22i Plant Care Life installs ($SRC)"; fi
+  open_shelf; XML=$(shelf_text)
   if has "$XML" 'content-desc="Open Plant Care Life"' && has "$XML" 'On your phone'; then pass "22j shelf shows Plant Care Life as on your phone with Open"; else fail "22j shelf shows Open for Plant Care Life"; seen "$XML"; fi
   shot 22-open
-  am_shelf; sleep 1
+  open_shelf
   if tap_desc "Open Plant Care Life"; then sleep 3
     if resumed | grep -q systems.victis.plantcare; then pass "22k Open starts Plant Care Life"; else fail "22k Open starts Plant Care Life: $(resumed)"; fi
   else fail "22k Open Plant Care Life button found"; fi
-  am_shelf; sleep 2
+  open_shelf; sleep 1
   sh pm uninstall systems.victis.plantcare >/dev/null 2>&1; sleep 3
   XML=$(shelf_text)
   if has "$XML" 'content-desc="Get Plant Care Life"' && ! has "$XML" 'On your phone'; then pass "22l removing it brings Get back on the open shelf"; else fail "22l removing it brings Get back"; seen "$XML"; fi
 else
-  echo "SKIP  22i-l victis.systems/apk/plant-care-life.apk could not be downloaded here"
+  fail "22i no way to put a Victis app on the emulator (download and stand-in both failed)"
 fi
 rm -rf "$APKDIR"
 # The All apps list offers the shelf too
