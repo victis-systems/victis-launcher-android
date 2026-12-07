@@ -248,6 +248,9 @@ class TodayActivity : Activity() {
         line(getString(R.string.sensors_hint), 13f, Ui.MUTED)
         line(getString(R.string.report_bug_line), 13f, Ui.MUTED)
         column.addView(Ui.button(this, getString(R.string.report_bug)) { systems.victis.reportbug.BugReport.open(this) }, Ui.lp(top = gap()))
+        // "Created by Victis Systems", small and quiet at the very bottom of Today (the home screen and its All apps
+        // stay as they are); a tap opens victis.systems.
+        column.addView(systems.victis.credit.VictisCredit.line(this, Ui.MUTED), Ui.lp(top = gap()))
     }
 
     private fun clock(h: Int, m: Int): String = Fmt.time(this, java.time.LocalDate.now().atTime(h, m).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
