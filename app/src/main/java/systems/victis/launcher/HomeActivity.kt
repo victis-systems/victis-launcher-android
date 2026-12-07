@@ -182,12 +182,11 @@ class HomeActivity : Activity() {
         homeColumn.addView(favoritesBox, Ui.lp(top = Ui.dp(this, 20f)))
 
         homeColumn.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-        homeColumn.addView(Ui.text(this, 16f, Ui.MUTED).apply {
-            text = getString(R.string.all_apps)
-            gravity = Gravity.CENTER
-            minHeight = Ui.dp(this@HomeActivity, 48f)
-            setOnClickListener { openDrawer() }
-        }, Ui.lp(top = Ui.dp(this, 12f)))
+        // Bottom row: the Victis apps shelf (nothing comes preinstalled; people pick what they want) and All apps.
+        val bottom = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        bottom.addView(bottomLink(getString(R.string.victis_apps)) { openVictisApps() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        bottom.addView(bottomLink(getString(R.string.all_apps)) { openDrawer() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        homeColumn.addView(bottom, Ui.lp(top = Ui.dp(this, 12f)))
 
         // All apps.
         drawer = LinearLayout(this).apply {
@@ -221,6 +220,12 @@ class HomeActivity : Activity() {
             setOnItemLongClickListener { _, view, pos, _ -> appMenu(view, this@HomeActivity.adapter.shown[pos]); true }
         }
         drawer.addView(search, Ui.lp())
+        drawer.addView(Ui.text(this, 16f, Ui.ACCENT, bold = true).apply {
+            text = getString(R.string.drawer_victis_apps)
+            gravity = Gravity.CENTER_VERTICAL
+            minHeight = Ui.dp(this@HomeActivity, 48f)
+            setOnClickListener { openVictisApps() }
+        }, Ui.lp())
         drawer.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         root.addView(drawer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
@@ -362,6 +367,19 @@ class HomeActivity : Activity() {
         if (drawer.visibility != View.VISIBLE) return
         drawer.visibility = View.GONE
         getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(search.windowToken, 0)
+    }
+
+    private fun bottomLink(label: String, onClick: () -> Unit): TextView = Ui.text(this, 16f, Ui.MUTED).apply {
+        text = label
+        gravity = Gravity.CENTER
+        minHeight = Ui.dp(this@HomeActivity, 48f)
+        setShadowLayer(8f, 0f, 2f, Color.BLACK)
+        setOnClickListener { onClick() }
+    }
+
+    private fun openVictisApps() {
+        closeDrawer()
+        startActivity(Intent(this, VictisAppsActivity::class.java))
     }
 
     private fun launch(app: Apps.App) {

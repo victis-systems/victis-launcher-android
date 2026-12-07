@@ -11,6 +11,7 @@ Made for F-Droid.
 - **All-day counting (optional):** a small foreground service lets the sensor batch steps every 5 minutes, which adds brisk walking minutes and move reminders.
 - **Rest:** the longest screen-off stretch of 3 hours or more in the last day. Brief wakes under 3 minutes are joined. A stretch with more than 150 steps an hour is the phone in a pocket, not rest. Not tied to night. The person can fix the times.
 - **Bed mode:** the accelerometer at 5 readings a second, batched each minute; each minute is still, light or restless. Shows when you settled and restless spells. It doesn't claim sleep stages.
+- **Victis apps:** a shelf (home screen > Victis apps, or the top of All apps) listing the free Victis apps. Nothing is preinstalled. Get opens that app's APK on victis.systems in the phone's browser; an app already on the phone shows Open. The launcher keeps no internet permission and installs nothing itself. The list is `core/VictisCatalog.kt`; `scripts/check-victis-downloads.sh` checks every link answers.
 - **Backups:** a plain text file saved and loaded through the system file picker.
 
 ## Permissions and why
@@ -44,7 +45,7 @@ Emulators have no step counter, so the debug build has a test hook (only `adb` c
 ./scripts/emulator-test.sh app/build/outputs/apk/debug/app-debug.apk
 ```
 
-It installs the app, makes it the home screen, feeds in steps and screen events, and checks the home and Today screens, the drawer, pinning an app, bed mode with the emulator's virtual motion sensor, the real screen going off and on, Usage access, all-day counting and its notification, a move reminder, a backup saved and loaded back, that there's no internet permission, and that nothing crashed. With `REBOOT=1` it also restarts the emulator to check that bed mode and all-day counting come back. Run the emulator in silent mode (`emulator -avd <name> -no-window -no-audio -no-boot-anim`). Screenshots go to `emulator-test-output/`.
+It installs the app, makes it the home screen, feeds in steps and screen events, and checks the home and Today screens, the drawer, pinning an app, bed mode with the emulator's virtual motion sensor, the real screen going off and on, Usage access, all-day counting and its notification, a move reminder, a backup saved and loaded back, the Victis apps shelf (all 13 listed, Get hands the link to the browser, a real Victis app from victis.systems shows Open and opens), that there's no internet permission, and that nothing crashed. With `REBOOT=1` it also restarts the emulator to check that bed mode and all-day counting come back. Run the emulator in silent mode (`emulator -avd <name> -no-window -no-audio -no-boot-anim`). Screenshots go to `emulator-test-output/`.
 
 Setting up a real phone: see [SETUP.md](SETUP.md).
 

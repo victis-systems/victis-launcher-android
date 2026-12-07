@@ -1,0 +1,2 @@
+• Victis apps: a shelf of the free Victis apps. None come with the launcher. Tap Get to download only the ones you want from victis.systems in your browser, or Open if one is already on your phone.
+• The launcher still has no internet permission and never installs anything itself.

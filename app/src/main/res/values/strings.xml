@@ -141,4 +141,18 @@
     <string name="heart_bt_off">Turn on Bluetooth, then try again.</string>
     <string name="heart_no_ble">This phone has no Bluetooth LE, so heart-rate straps can\'t connect.</string>
     <string name="ch_heart">Workout</string>
+    <!-- Victis apps shelf -->
+    <string name="victis_apps">Victis apps</string>
+    <string name="victis_apps_intro">Free Victis apps you can add to your phone. None of them come with the launcher, so add only the ones you want. Get opens the app\'s download on victis.systems in your browser.</string>
+    <string name="drawer_victis_apps">Get more Victis apps</string>
+    <string name="victis_apps_get">Get</string>
+    <string name="victis_apps_open">Open</string>
+    <string name="victis_apps_about">About</string>
+    <string name="victis_apps_get_named">Get %1$s</string>
+    <string name="victis_apps_open_named">Open %1$s</string>
+    <string name="victis_apps_about_named">About %1$s</string>
+    <string name="victis_apps_on_phone">On your phone</string>
+    <string name="victis_apps_install_help">After the download, tap the file to install it. If your phone asks, allow your browser to install apps.</string>
+    <string name="victis_apps_footer">Every Victis app here is free, works offline and has no tracking. The code for each one is public on GitHub under victis-systems.</string>
+    <string name="victis_apps_no_browser">No browser on this phone can open the link. The apps are listed at %1$s</string>
 </resources>

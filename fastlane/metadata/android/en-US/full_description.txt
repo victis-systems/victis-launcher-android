@@ -38,6 +38,12 @@ HEART RATE
 • It talks to the strap directly with the standard heart-rate profile. No account and no app from the strap's maker.
 • Android asks for Nearby devices only when you connect a strap. Victis Launcher tells Android it never uses Bluetooth to find your location, and never asks for location.
 
+VICTIS APPS
+
+• A shelf of the free Victis apps, like Budget Life, Workout Life and Bus Life. None of them come with the launcher, so there's no bloat.
+• Tap Get and the app's download opens on victis.systems in your browser. Tap Open if it's already on your phone.
+• The launcher never downloads or installs anything itself.
+
 NO TRACKING
 
 Victis Launcher has no internet permission, so it can't send anything anywhere. It never uses the microphone or location. There are no ads, no analytics, no account and no Google services. Back up your history to a file you choose, and load it on a new phone.

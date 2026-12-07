@@ -90,6 +90,11 @@
             android:exported="false"
             android:theme="@style/Today" />
 
+        <activity
+            android:name=".VictisAppsActivity"
+            android:exported="false"
+            android:theme="@style/Today" />
+
         <service
             android:name=".StepService"
             android:exported="false"

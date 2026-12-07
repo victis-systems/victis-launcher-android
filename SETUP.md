@@ -24,4 +24,5 @@ Everything else (floors, the smart alarm, bed mode starting on its own, heart-ra
 - **Smart alarm:** Today > Bed mode > **Smart alarm**, then **Wake me by** and how many minutes early it may wake you. It works when you tap Going to sleep. On GrapheneOS, if it doesn't show over the lock screen: Settings > Apps > Victis Launcher > **Full screen notifications** > Allow.
 - **Bed mode on its own:** Today > Bed mode > **Start bed mode on its own**, then pick the hours. Charge the phone face down at night.
 - **Heart-rate strap:** put the strap on, then Today > Heart rate > **Connect a heart-rate strap**, Allow for Nearby devices, tap your strap. On Android 10 or 11, pair it first in the phone's Bluetooth settings. Then **Start a workout**.
+- **Other Victis apps:** home screen > **Victis apps**. Tap **Get** on the ones you want; the download opens in your browser. Tap the downloaded file and, if asked, allow your browser to install apps. Nothing is installed unless you pick it.
 - **Moving from another phone:** old phone Today > Your data > **Save a backup**; new phone Today > Your data > **Load a backup**.
