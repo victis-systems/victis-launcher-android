@@ -91,6 +91,10 @@ class VictisAppsActivity : Activity() {
         val installed = isInstalled(app.packageName)
         addView(Ui.text(this@VictisAppsActivity, 19f, bold = true).apply { text = app.name })
         addView(Ui.text(this@VictisAppsActivity, 15f, Ui.MUTED).apply { text = app.about }, Ui.lp(top = Ui.dp(this@VictisAppsActivity, 4f)))
+        if (app.webOnly && !installed) {
+            addView(Ui.text(this@VictisAppsActivity, 13f, Ui.MUTED).apply { text = getString(R.string.victis_apps_web_only) },
+                Ui.lp(top = Ui.dp(this@VictisAppsActivity, 6f)))
+        }
         if (installed) {
             addView(Ui.text(this@VictisAppsActivity, 13f, Ui.ACCENT).apply { text = getString(R.string.victis_apps_on_phone) },
                 Ui.lp(top = Ui.dp(this@VictisAppsActivity, 6f)))

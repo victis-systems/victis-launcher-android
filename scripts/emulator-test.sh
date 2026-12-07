@@ -359,9 +359,12 @@ tap_desc() {
 }
 shelf_text() { local all x; all=$(ui 2); for _ in 1 2 3 4 5 6 7 8; do scroll_down; x=$(ui 1); all="$all$x"; done; echo "$all"; }
 resumed() { sh dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity|ResumedActivity:' ; }
-VICTIS_APPS="Victis Life|Budget Life|Payday Life|Home and Warranty Life|Workout Life|Nutrition Life|Rest Life|Doctor Visit Life|Caregiver Life|Pet Life|Bus Life|Plant Care Life|Dash Cam Life"
-for p in life budgetlife paydaylife homewarrantylife workoutlife nutritionlife restlife doctorvisitlife caregiverlife petlife buslife plantcare dashcam; do
-  sh pm uninstall systems.victis.$p >/dev/null 2>&1  # start from a phone with none of them
+# The shelf's own list: one VictisApp("Name", "package", ...) entry per app.
+CATALOG="$(dirname "$0")/../app/src/main/java/systems/victis/launcher/core/VictisCatalog.kt"
+VICTIS_APPS=$(grep -oE 'VictisApp\("[^"]+"' "$CATALOG" | cut -d'"' -f2 | paste -sd'|')
+VICTIS_COUNT=$(tr '|' '\n' <<<"$VICTIS_APPS" | grep -c .)
+for p in $(grep -oE 'VictisApp\("[^"]+", "[^"]+"' "$CATALOG" | cut -d'"' -f4); do
+  sh pm uninstall "$p" >/dev/null 2>&1  # start from a phone with none of them
 done
 open_shelf() { adb shell input keyevent KEYCODE_HOME; sleep 1; adb shell input keyevent KEYCODE_HOME; tap_text "Victis apps"; sleep 1; }
 # A stand-in for a Victis app, made here with the SDK's own tools: a manifest with no code whose launcher
@@ -397,10 +400,10 @@ shot 22-shelf
 MISSING=""
 IFS='|' read -ra NAMES <<<"$VICTIS_APPS"
 for n in "${NAMES[@]}"; do has "$XML" "text=\"$n\"" || MISSING="$MISSING $n,"; done
-if [ -z "$MISSING" ]; then pass "22c shelf lists all 13 Victis apps"; else fail "22c shelf is missing:$MISSING"; seen "$XML"; fi
+if [ -z "$MISSING" ] && [ "$VICTIS_COUNT" -gt 0 ]; then pass "22c shelf lists all $VICTIS_COUNT Victis apps"; else fail "22c shelf is missing:$MISSING"; seen "$XML"; fi
 if has "$XML" 'On your phone'; then fail "22d nothing shows as installed yet"; else pass "22d nothing shows as installed yet"; fi
 PRIV=""
-for w in 'text="Pro' 'Analyze' 'Dream' 'Job Hunt' 'Legacy'; do has "$XML" "$w" && PRIV="$PRIV $w"; done
+for w in 'text="Pro' 'Analyze' 'Dream' 'Legacy'; do has "$XML" "$w" && PRIV="$PRIV $w"; done
 if [ -z "$PRIV" ]; then pass "22e shelf shows nothing private"; else fail "22e shelf shows something private:$PRIV"; fi
 # Get hands the link to a browser (or says there is none). The launcher itself never downloads.
 adb logcat -c
@@ -414,6 +417,13 @@ if has "$(sh dumpsys activity activities)" "victis.systems/apk/budget-life.apk" 
   if adb logcat -d | grep -q 'dat=https://victis.systems/'; then pass "22g the link goes to victis.systems"; else echo "      (could not read the link from the system log)"; fi
 fi
 shot 22-get
+# A web-only app: Get opens its web version in the browser
+adb logcat -c
+open_shelf
+tap_desc "Get Job Hunt Life" || { echo "      Get Job Hunt Life not found"; seen "$(ui 1)"; }
+sleep 3
+GOT=$(adb logcat -d -s VictisApps | grep 'get systems.victis.jobhuntlife')
+if has "$GOT" 'opened in browser' || has "$GOT" 'no browser'; then pass "22n Get opens Job Hunt Life's web version ($(sed 's/.*: //' <<<"$GOT" | tail -1))"; else fail "22n Get opens Job Hunt Life's web version"; fi
 # Try to break it: tap Get many times fast, and rotate the screen
 open_shelf
 B=$(grep -o 'content-desc="Get Victis Life"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' <<<"$(ui 1)" | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]')

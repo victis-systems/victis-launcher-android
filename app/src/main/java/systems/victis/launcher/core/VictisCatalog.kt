@@ -5,13 +5,16 @@ package systems.victis.launcher.core
  * Get opens the app's own download on victis.systems in the phone's browser, so the launcher itself still
  * needs no internet permission and installs nothing.
  *
- * Only apps that are public, with a download on victis.systems/life, belong here.
+ * Only public Victis apps belong here: a download or a web version on victis.systems, and public code.
+ *
+ * To take an app off the shelf, delete its VictisApp(...) entry below. To add one, copy an entry.
+ * Nothing else needs changing: the screen, the tests and the emulator check all read this list.
  */
 object VictisCatalog {
 
     enum class Group(val title: String) {
         ALL_IN_ONE("All in one"),
-        MONEY("Money and home"),
+        MONEY("Money, work and home"),
         HEALTH("Health and care"),
         EVERYDAY("Everyday"),
     }
@@ -22,10 +25,12 @@ object VictisCatalog {
         val packageName: String,
         val about: String,
         val group: Group,
-        /** The APK on victis.systems. */
+        /** The APK on victis.systems, or for a web-only app its web version. */
         val download: String,
         /** The app's own page, to read more before getting it. */
         val page: String,
+        /** No APK yet: Get opens the web version, which the browser can add to the home screen. */
+        val webOnly: Boolean = false,
     )
 
     private const val SITE = "https://victis.systems"
@@ -41,6 +46,9 @@ object VictisCatalog {
         VictisApp("Payday Life", "systems.victis.paydaylife",
             "Log shifts, breaks, overtime and tips, and see your next paycheck and the bills before it.",
             Group.MONEY, "$SITE/apk/payday-life.apk", "https://payday-life.victis.systems/"),
+        VictisApp("Job Hunt Life", "systems.victis.jobhuntlife",
+            "Track every job you apply for, build a resume with simple forms, and write cover letters. Works offline.",
+            Group.MONEY, "https://job-hunt-life.victis.systems/", "https://job-hunt-life.victis.systems/", webOnly = true),
         VictisApp("Home and Warranty Life", "systems.victis.homewarrantylife",
             "A photo, receipt and warranty date for each thing you own, with a reminder before it runs out.",
             Group.MONEY, "$SITE/apk/home-warranty-life.apk", "https://home-warranty-life.victis.systems/"),
