@@ -14,7 +14,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import systems.victis.launcher.core.MotionNight
 
-/** Colours, sizes and the two small charts. The phone's own font only. */
+/** Colours, sizes and the two small charts. Text is in Inter (res/font, set in the theme). */
 object Ui {
     val TEXT = Color.WHITE
     val MUTED = Color.argb(0xB3, 0xFF, 0xFF, 0xFF)
@@ -31,7 +31,7 @@ object Ui {
         TextView(context).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
             setTextColor(color)
-            if (bold) typeface = Typeface.DEFAULT_BOLD
+            if (bold) setTypeface(typeface, Typeface.BOLD) // Inter Bold from the theme's font family
         }
 
     fun card(context: Context): LinearLayout = LinearLayout(context).apply {
@@ -99,6 +99,7 @@ class BarsView(context: Context) : View(context) {
         color = Ui.MUTED
         textAlign = Paint.Align.CENTER
         textSize = Ui.dp(context, 12f).toFloat()
+        typeface = context.resources.getFont(R.font.inter)
     }
     private val rect = RectF()
 

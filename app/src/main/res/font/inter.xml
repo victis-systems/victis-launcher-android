@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Inter 4.1 by Rasmus Andersson, SIL Open Font License 1.1 (assets/fonts/LICENSE-Inter.txt). The app's own font,
+     shipped inside the app, so no text is drawn in the phone's Google font. Set as the theme's android:fontFamily. -->
+<font-family xmlns:android="http://schemas.android.com/apk/res/android">
+    <font android:fontStyle="normal" android:fontWeight="400" android:font="@font/inter_regular" />
+    <font android:fontStyle="normal" android:fontWeight="700" android:font="@font/inter_bold" />
+</font-family>
