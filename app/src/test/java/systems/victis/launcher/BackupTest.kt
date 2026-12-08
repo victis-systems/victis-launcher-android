@@ -102,4 +102,15 @@ class BackupTest {
         val v = Backup.parse(file("i\tsomething_new\t3"))!!
         assertEquals(3, v["something_new"])
     }
+
+    @Test fun theCopyKeptBeforeLoadingBringsEverythingBack() {
+        val mine = storeWith("goal" to 9000, "all_day" to true, "bed_start" to 0L, "favorites" to "a/b/0\nc/d/0")
+        val before = HashMap(mine.prefs.all)
+        val kept = Backup.text(mine)
+        assertTrue(Backup.read(mine, file("i\tgoal\t4000", "s\tfavorites\tx/y/0").inputStream()))
+        assertEquals(4000, mine.prefs.all["goal"])
+        // Bring back loads the kept copy: everything is as it was before the backup was loaded.
+        assertTrue(Backup.read(mine, kept.toByteArray().inputStream()))
+        assertEquals(before, mine.prefs.all)
+    }
 }

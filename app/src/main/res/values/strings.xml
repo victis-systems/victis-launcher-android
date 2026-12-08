@@ -73,6 +73,12 @@
     <string name="backup_load">Load a backup</string>
     <string name="backup_done">Done</string>
     <string name="backup_failed">That didn\'t work. Is it a Victis Launcher backup file?</string>
+    <string name="delete_protection_line">Delete protection: an optional PIN before anything is deleted, and Recently deleted keeps what you delete for 30 days, on this phone only.</string>
+    <string name="delete_protection">Delete protection</string>
+    <string name="recently_deleted">Recently deleted</string>
+    <string name="guard_what_load">everything in Victis Launcher now (the backup replaces it)</string>
+    <string name="guard_before_load">Everything before a backup was loaded</string>
+    <string name="guard_before_bring_back">Everything before Bring back</string>
     <string name="sensors_hint">On GrapheneOS, bed mode needs the Sensors permission: Settings, Apps, Victis Launcher, Permissions, Sensors.</string>
 
     <!-- Notifications -->

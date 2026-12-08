@@ -27,6 +27,9 @@ object Backup {
         out.write(sb.toString().toByteArray(Charsets.UTF_8))
     }
 
+    /** Everything as a backup file's text (the copy Recently deleted keeps before a backup is loaded over it). */
+    fun text(store: Store): String = ByteArrayOutputStream().also { write(store, it) }.toString(Charsets.UTF_8.name())
+
     /** Replaces everything with the backup. Returns false (and changes nothing) if the file isn't one. */
     fun read(store: Store, input: InputStream): Boolean {
         val bytes = readLimited(input) ?: return false

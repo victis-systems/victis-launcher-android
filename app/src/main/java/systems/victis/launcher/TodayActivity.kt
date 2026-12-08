@@ -20,6 +20,7 @@ import android.widget.TextView
 import android.widget.Toast
 import systems.victis.launcher.core.Days
 import systems.victis.launcher.core.MotionNight
+import systems.victis.deleteguard.DeleteGuard
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
@@ -47,6 +48,7 @@ class TodayActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = Store(this)
+        Guard.setUp(this)
         val pad = Ui.dp(this, 20f)
         column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(this).apply {
@@ -248,6 +250,13 @@ class TodayActivity : Activity() {
         line(getString(R.string.sensors_hint), 13f, Ui.MUTED)
         line(getString(R.string.report_bug_line), 13f, Ui.MUTED)
         column.addView(Ui.button(this, getString(R.string.report_bug)) { systems.victis.reportbug.BugReport.open(this) }, Ui.lp(top = gap()))
+        line(getString(R.string.delete_protection_line), 13f, Ui.MUTED)
+        val guardRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        guardRow.addView(Ui.button(this, getString(R.string.delete_protection)) { DeleteGuard.openSettings(this) })
+        // A number box still focused would save its old value over what Bring back puts back when the screen is rebuilt.
+        guardRow.addView(Ui.button(this, getString(R.string.recently_deleted)) { currentFocus?.clearFocus(); DeleteGuard.openTrash(this) { if (!isFinishing) build() } },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = gap() })
+        column.addView(guardRow, Ui.lp(top = gap()))
         // "Created by Victis Systems", small and quiet at the very bottom of Today (the home screen and its All apps
         // stay as they are); a tap opens victis.systems.
         column.addView(systems.victis.credit.VictisCredit.line(this, Ui.MUTED), Ui.lp(top = gap()))
@@ -379,6 +388,7 @@ class TodayActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         val uri: Uri = data?.data ?: return
         if (resultCode != RESULT_OK) return
+        if (requestCode == REQ_LOAD) { loadBackupFrom(uri); return }
         val ok = try {
             when (requestCode) {
                 REQ_SAVE -> contentResolver.openOutputStream(uri, "wt")?.use { Backup.write(store, it) } != null
@@ -388,6 +398,34 @@ class TodayActivity : Activity() {
         } catch (_: Exception) { false }
         Toast.makeText(this, if (ok) R.string.backup_done else R.string.backup_failed, Toast.LENGTH_LONG).show()
         build()
+    }
+
+    /**
+     * Loading a backup replaces everything here. The file is checked first; then the delete PIN (when one is set),
+     * then a copy of everything in Recently deleted, then the load. If the copy can't be kept, nothing is loaded.
+     */
+    private fun loadBackupFrom(uri: Uri) {
+        val bytes = try { contentResolver.openInputStream(uri)?.use { Backup.readLimited(it) } } catch (_: Exception) { null }
+        if (bytes == null || Backup.parse(bytes) == null) {
+            Toast.makeText(this, R.string.backup_failed, Toast.LENGTH_LONG).show(); build(); return
+        }
+        // A number box still focused would save its old value over the loaded one when the screen is rebuilt: let it
+        // save now, before the load (it gets focus back when the PIN sheet closes).
+        currentFocus?.clearFocus()
+        val load = {
+            currentFocus?.clearFocus()
+            column.removeAllViews()
+            val ok = try { Backup.read(store, bytes.inputStream()) } catch (_: Exception) { false }
+            Toast.makeText(this, if (ok) R.string.backup_done else R.string.backup_failed, Toast.LENGTH_LONG).show()
+            build()
+        }
+        if (store.prefs.all.isEmpty()) { load(); return }
+        DeleteGuard.allow(this, getString(R.string.guard_what_load)) { allowed ->
+            if (!allowed) return@allow
+            try { DeleteGuard.keep(this, "everything", Guard.label(getString(R.string.guard_before_load)), Guard.copy(store)) }
+            catch (e: java.io.IOException) { Toast.makeText(this, e.message, Toast.LENGTH_LONG).show(); return@allow }
+            load()
+        }
     }
 
     @Deprecated("Framework callback")
