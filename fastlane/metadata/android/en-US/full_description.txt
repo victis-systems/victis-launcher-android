@@ -1,4 +1,4 @@
-Victis Launcher is a home screen for your phone that also keeps track of how much you move and how you rest. There's no account and no tracking. Everything it learns stays on your phone. The internet permission is optional and is only ever used to send a bug report you write. Nothing else in the app goes online, and your data stays on your phone.
+Victis Launcher is a free home screen for your phone that also keeps track of how much you move and how you rest. There's no account and no tracking. Everything it learns stays on your phone. The internet permission is optional and is only ever used to send a bug report you write. Nothing else in the app goes online, and your data stays on your phone.
 
 You don't need any other app or a watch. It uses the sensors your phone already has.
 
@@ -47,3 +47,7 @@ Questions about privacy: victis.systems@gmail.com
 WHAT MAKES IT DIFFERENT
 
 Based on a search of F-Droid's public library on 12/4/2026, we found no other launcher that counts steps, works out rest from screen time, and tracks bed movement right on the home screen. The floors, smart alarm, automatic bed mode and heart-rate strap support were added later and weren't part of that search. Victis Launcher does it with no account, no tracking and no Google services, and your data stays on your phone.
+
+FREE
+
+Victis Launcher is free. There's nothing to buy and no subscription.
