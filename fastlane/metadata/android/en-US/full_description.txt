@@ -42,6 +42,8 @@ NO TRACKING
 
 The internet permission is optional and is only ever used to send a bug report you write. Nothing else in the app goes online, and your data stays on your phone. Report a bug sends your words, the app version and the Android version to the Victis bug intake (bugs.victis.systems), only when you tap Send. It never uses the microphone or location. There are no ads, no analytics, no account and no Google services. Back up your history to a file you choose, and load it on a new phone.
 
+Questions about privacy: victis.systems@gmail.com
+
 WHAT MAKES IT DIFFERENT
 
 Based on a search of F-Droid's public library on 12/4/2026, we found no other launcher that counts steps, works out rest from screen time, and tracks bed movement right on the home screen. The floors, smart alarm, automatic bed mode and heart-rate strap support were added later and weren't part of that search. Victis Launcher does it with no account, no tracking and no Google services, and your data stays on your phone.

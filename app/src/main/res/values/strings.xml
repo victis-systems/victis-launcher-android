@@ -66,7 +66,7 @@
     <string name="move_setting">Move reminders</string>
     <string name="move_explain">A nudge after an hour without walking, between %1$s and %2$s.</string>
     <string name="your_data">YOUR DATA</string>
-    <string name="privacy_line">The internet permission is optional and is only ever used to send a bug report you write. Nothing else in the app goes online, and your data stays on your phone.</string>
+    <string name="privacy_line">The internet permission is optional and is only ever used to send a bug report you write. Nothing else in the app goes online, and your data stays on your phone. Questions about privacy: victis.systems@gmail.com</string>
     <string name="report_bug_line">Report a bug sends your words, the app version and the Android version to the Victis bug intake (bugs.victis.systems), only when you tap Send.</string>
     <string name="report_bug">Report a bug</string>
     <string name="backup_save">Save a backup</string>
