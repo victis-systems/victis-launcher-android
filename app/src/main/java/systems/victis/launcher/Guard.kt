@@ -17,7 +17,7 @@ object Guard {
     const val REPO = "victis-launcher-android"
 
     fun setUp(c: Context) {
-        DeleteGuard.configure(c, REPO)
+        DeleteGuard.configure(c, REPO, typeface = c.resources.getFont(R.font.inter))
         val app = c.applicationContext
         DeleteGuard.setRestorer { item -> restore(app, item) }
     }
