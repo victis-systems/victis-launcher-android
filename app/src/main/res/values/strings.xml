@@ -69,6 +69,8 @@
     <string name="privacy_line">The internet permission is optional and is only ever used to send a bug report you write. Nothing else in the app goes online, and your data stays on your phone. Questions about privacy: victis.systems@gmail.com</string>
     <string name="report_bug_line">Report a bug sends your words, the app version and the Android version to the Victis bug intake (bugs.victis.systems), only when you tap Send.</string>
     <string name="report_bug">Report a bug</string>
+    <string name="link_share">Share with Victis apps on this phone</string>
+    <string name="link_explain">Other Victis apps on this phone, like Victis Analyze, can read your steps, floors, rest, bed mode nights and strap workouts, so you don\'t have to save a backup and open it there. It stays on this phone and nothing goes online. Apps that aren\'t from Victis can\'t read it. Your home screen apps and settings are never shared.</string>
     <string name="backup_save">Save a backup</string>
     <string name="backup_load">Load a backup</string>
     <string name="backup_done">Done</string>

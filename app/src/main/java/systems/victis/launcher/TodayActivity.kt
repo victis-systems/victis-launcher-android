@@ -250,6 +250,8 @@ class TodayActivity : Activity() {
         line(getString(R.string.sensors_hint), 13f, Ui.MUTED)
         line(getString(R.string.report_bug_line), 13f, Ui.MUTED)
         column.addView(Ui.button(this, getString(R.string.report_bug)) { systems.victis.reportbug.BugReport.open(this) }, Ui.lp(top = gap()))
+        // Victis link: other Victis apps on this phone (Victis Analyze) may read the sensor readings. On until turned off.
+        switchSetting(getString(R.string.link_share), getString(R.string.link_explain), LinkShare.on(this)) { on -> LinkShare.setOn(this, on) }
         line(getString(R.string.delete_protection_line), 13f, Ui.MUTED)
         val guardRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         guardRow.addView(Ui.button(this, getString(R.string.delete_protection)) { DeleteGuard.openSettings(this) })

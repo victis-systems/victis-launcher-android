@@ -137,5 +137,14 @@
         <activity android:name="systems.victis.reportbug.ReportBugActivity" android:exported="false" android:label="Report a bug" />
         <service android:name="systems.victis.reportbug.ReportBugJobService"
             android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
+
+        <!-- Victis link (systems.victis.link.VictisLinkProvider, an unchanged copy of the Victis kit's): hands the
+             copy of the sensor readings (steps, floors, rest, bed mode nights, strap workouts) to other Victis apps
+             on this phone, like Victis Analyze. Android checks the caller is signed with this app's key, so no
+             other app can read it. Read only, no permission, no network. Off in Today, Your data. -->
+        <provider
+            android:name="systems.victis.link.VictisLinkProvider"
+            android:authorities="${applicationId}.victislink"
+            android:exported="true" />
     </application>
 </manifest>

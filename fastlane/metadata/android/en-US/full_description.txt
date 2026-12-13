@@ -42,6 +42,8 @@ NO TRACKING
 
 Report a bug sends your words, the app version and the Android version to the Victis bug intake (bugs.victis.systems), only when you tap Send. It never uses the microphone or location. There are no ads, no analytics, no account and no Google services. Back up your history to a file you choose, and load it on a new phone. Delete protection: an optional PIN before anything is deleted, and Recently deleted keeps what you delete for 30 days, on this phone only.
 
+Other Victis apps on this phone, like Victis Analyze, can read your steps, floors, rest, bed mode nights and strap workouts, so you don't have to save a backup and open it there. It stays on this phone and nothing goes online, and apps that aren't from Victis can't read it. Turn it off in Today, Your data.
+
 Questions about privacy: victis.systems@gmail.com
 
 WHAT MAKES IT DIFFERENT
