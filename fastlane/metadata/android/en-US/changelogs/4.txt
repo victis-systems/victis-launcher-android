@@ -1,0 +1,9 @@
+• Search finds apps more easily: the start of any word, the first letters ("vl" finds Victis Launcher), and no need for accents or spaces. If nothing is found, it says so.
+• All apps is ready to type in when it opens, and has a Close button.
+• Home screen apps can be moved down or to the top, and a short message confirms when one is put on or taken off.
+• The Today card shows how many steps are left to your goal, and days in a row at your goal.
+• Your phone's next alarm shows under the date.
+• Easier to read: a light shade behind the home screen words, bigger small print, and the clock no longer gets cut off with large fonts.
+• Notifications: the reason comes first, in plain words, before Android asks.
+• Number settings show the nearest allowed number when yours is out of range. Bed mode hours are picked from a list of hours.
+• Screen readers now read out the charts and the number boxes.

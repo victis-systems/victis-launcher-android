@@ -5,14 +5,16 @@ You don't need any other app or a watch. It uses the sensors your phone already 
 YOUR HOME SCREEN
 
 • A clean home screen with the time, the date and the apps you choose.
+• Your phone's next alarm shows under the date.
 • All apps in one list with a search box. Swipe up or tap All apps to open it.
-• Press and hold an app to put it on your home screen, move it up, see its info or uninstall it.
+• Search finds an app by the start of any word in its name or by its first letters, so "vl" finds Victis Launcher. No need to type accents or spaces.
+• Press and hold an app to put it on your home screen, move it up, down or to the top, see its info or uninstall it.
 • Work profile apps show up too, marked as work.
 
 STEPS
 
 • Counts your steps with the phone's own step counter, the same chip fitness apps use.
-• Shows today's steps against your goal, about how far you walked, and the last 7 days.
+• Shows today's steps against your goal, how many are left to go, about how far you walked, and the last 7 days.
 • Optional all-day counting adds minutes of brisk walking and a gentle reminder to move after an hour of sitting, only during the hours you pick. The reminder buzzes and makes no sound.
 • Counts floors climbed if your phone has a barometer. Lifts and weather changes aren't counted.
 

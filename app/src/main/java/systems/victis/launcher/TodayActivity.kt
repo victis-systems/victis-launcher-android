@@ -1,6 +1,7 @@
 package systems.victis.launcher
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.graphics.Color
@@ -10,6 +11,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
 import android.text.format.DateFormat
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.EditText
@@ -19,6 +21,7 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import systems.victis.launcher.core.Days
+import systems.victis.launcher.core.Glance
 import systems.victis.launcher.core.MotionNight
 import systems.victis.deleteguard.DeleteGuard
 import java.text.NumberFormat
@@ -31,7 +34,6 @@ class TodayActivity : Activity() {
     companion object {
         private const val REQ_SAVE = 10
         private const val REQ_LOAD = 11
-        private const val REQ_NOTES = 12
         private const val REQ_HEART = 13
         private const val WORKOUTS_SHOWN = 5
         /** A bed-mode night that started within this long goes at the top of Today. */
@@ -79,7 +81,7 @@ class TodayActivity : Activity() {
 
     private fun gap() = Ui.dp(this, 16f)
 
-    private fun heading(text: String) = column.addView(Ui.text(this, 13f, Ui.ACCENT, bold = true).apply { this.text = text }, Ui.lp(top = gap() * 2))
+    private fun heading(text: String) = column.addView(Ui.text(this, 14f, Ui.ACCENT, bold = true).apply { this.text = text }, Ui.lp(top = gap() * 2))
 
     private fun line(text: String, size: Float = 16f, color: Int = Ui.TEXT) =
         column.addView(Ui.text(this, size, color).apply { this.text = text }, Ui.lp(top = Ui.dp(this, 6f)))
@@ -88,7 +90,7 @@ class TodayActivity : Activity() {
     private fun nightLines(night: Pair<Long, String>) {
         val s = MotionNight.restore(night.first, night.second).summary()
         line(getString(R.string.night_of, Fmt.dayLong(night.first), Ui.hoursMinutes(this, s.totalMinutes.toLong())))
-        column.addView(NightView(this).apply { minutes = night.second }, Ui.lp(h = Ui.dp(this, 48f), top = Ui.dp(this, 8f)))
+        column.addView(NightView(this).apply { minutes = night.second; contentDescription = getString(R.string.chart_night) }, Ui.lp(h = Ui.dp(this, 48f), top = Ui.dp(this, 8f)))
         line(getString(R.string.night_split, Ui.hoursMinutes(this, s.stillMinutes.toLong()), Ui.hoursMinutes(this, s.lightMinutes.toLong()), Ui.hoursMinutes(this, s.restlessMinutes.toLong())), 14f, Ui.MUTED)
         if (s.settledAfter >= 0) line(getString(R.string.night_settled, s.settledAfter, s.restlessSpells), 14f, Ui.MUTED)
     }
@@ -128,11 +130,16 @@ class TodayActivity : Activity() {
             val km = steps * store.strideCm / 100_000.0
             line(getString(R.string.distance, km, km * 0.621371), color = Ui.MUTED)
             if (store.countAllDay) line(getString(R.string.active_minutes, ledger.activeMinutes[todayKey] ?: 0), color = Ui.MUTED)
+            val left = Glance.stepsLeft(steps, store.stepGoal)
+            line(if (left > 0) getString(R.string.steps_to_go_goal, number.format(left), number.format(store.stepGoal)) else getString(R.string.goal_reached_today), color = Ui.MUTED)
+            val run = Glance.daysInARow(ledger.days, store.stepGoal, Days.date(now, zone))
+            if (run >= 2) line(getString(R.string.days_in_a_row, run), color = Ui.ACCENT)
             val days = Days.lastDays(now, zone, 7)
             column.addView(BarsView(this).apply {
                 values = days.map { ledger.steps(it).toFloat() }
                 labels = days.map { Fmt.dayShort(it) }
                 goal = store.stepGoal.toFloat()
+                contentDescription = getString(R.string.chart_steps, days.joinToString(", ") { number.format(ledger.steps(it)) })
             }, Ui.lp(h = Ui.dp(this, 140f), top = gap()))
             val week = days.sumOf { ledger.steps(it) }
             line(getString(R.string.week_avg, number.format(week / 7)), color = Ui.MUTED)
@@ -147,6 +154,7 @@ class TodayActivity : Activity() {
                 column.addView(BarsView(this).apply {
                     values = days.map { (floors[it] ?: 0).toFloat() }
                     labels = days.map { Fmt.dayShort(it) }
+                    contentDescription = getString(R.string.chart_floors, days.joinToString(", ") { number.format(floors[it] ?: 0) })
                 }, Ui.lp(h = Ui.dp(this, 90f), top = gap()))
             } else line(getString(R.string.floors_off), 14f, Ui.MUTED)
         }
@@ -164,9 +172,11 @@ class TodayActivity : Activity() {
         }
         val restDays = Days.lastDays(now, zone, 7)
         val rests = store.rests()
+        val restMinutes = restDays.map { d -> rests.filter { Days.key(it.endMs, zone) == d }.sumOf { (it.endMs - it.startMs) / 60_000 } }
         column.addView(BarsView(this).apply {
-            values = restDays.map { d -> rests.filter { Days.key(it.endMs, zone) == d }.sumOf { (it.endMs - it.startMs) / 60_000 } / 60f }
+            values = restMinutes.map { it / 60f }
             labels = restDays.map { Fmt.dayShort(it) }
+            contentDescription = getString(R.string.chart_rest, restMinutes.joinToString(", ") { Ui.hoursMinutes(this@TodayActivity, it) })
         }, Ui.lp(h = Ui.dp(this, 110f), top = gap()))
         if (!Rest.hasUsageAccess(this)) {
             line(getString(R.string.usage_explain), 14f, Ui.MUTED)
@@ -200,6 +210,7 @@ class TodayActivity : Activity() {
             numberSetting(getString(R.string.alarm_window_setting), store.alarmWindowMin) {
                 store.alarmWindowMin = it
                 if (BedService.running) BedService.send(this, BedService.ACTION_RESCHEDULE)
+                store.alarmWindowMin
             }
         }
         switchSetting(getString(R.string.auto_bed_setting), getString(R.string.auto_bed_explain), store.autoBed) { on ->
@@ -209,14 +220,14 @@ class TodayActivity : Activity() {
         }
         if (store.autoBed) {
             column.addView(Ui.button(this, getString(R.string.auto_hours, hourText(store.autoFromHour), hourText(store.autoToHour))) {
-                val is24 = DateFormat.is24HourFormat(this)
-                TimePickerDialog(this, { _, fh, _ ->
-                    TimePickerDialog(this, { _, th, _ ->
+                // Whole hours only, so the choice is a list of hours: a clock would let minutes be picked and then drop them.
+                pickHour(getString(R.string.auto_from_title), store.autoFromHour) { fh ->
+                    pickHour(getString(R.string.auto_to_title), store.autoToHour) { th ->
                         store.autoFromHour = fh; store.autoToHour = th
                         AutoBedCheck.arm(this)
                         build()
-                    }, store.autoToHour, 0, is24).apply { setTitle(R.string.auto_to_title) }.show()
-                }, store.autoFromHour, 0, is24).apply { setTitle(R.string.auto_from_title) }.show()
+                    }
+                }
             }, Ui.lp(LinearLayout.LayoutParams.WRAP_CONTENT, top = Ui.dp(this, 8f)))
         }
 
@@ -225,8 +236,8 @@ class TodayActivity : Activity() {
 
         // ---- Settings
         heading(getString(R.string.settings))
-        numberSetting(getString(R.string.goal_setting), store.stepGoal) { store.stepGoal = it }
-        numberSetting(getString(R.string.stride_setting), store.strideCm) { store.strideCm = it }
+        numberSetting(getString(R.string.goal_setting), store.stepGoal) { store.stepGoal = it; store.stepGoal }
+        numberSetting(getString(R.string.stride_setting), store.strideCm) { store.strideCm = it; store.strideCm }
         switchSetting(getString(R.string.all_day_setting), getString(R.string.all_day_explain), store.countAllDay) { on ->
             store.countAllDay = on
             if (on) { askNotifications(); StepService.start(this) } else { StepService.stop(this); store.moveReminders = false }
@@ -247,12 +258,12 @@ class TodayActivity : Activity() {
         row.addView(Ui.button(this, getString(R.string.backup_load)) { loadBackup() },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = gap() })
         column.addView(row, Ui.lp(top = gap()))
-        line(getString(R.string.sensors_hint), 13f, Ui.MUTED)
-        line(getString(R.string.report_bug_line), 13f, Ui.MUTED)
+        line(getString(R.string.sensors_hint), 14f, Ui.MUTED)
+        line(getString(R.string.report_bug_line), 14f, Ui.MUTED)
         column.addView(Ui.button(this, getString(R.string.report_bug)) { systems.victis.reportbug.BugReport.open(this) }, Ui.lp(top = gap()))
         // Victis link: other Victis apps on this phone (Victis Analyze) may read the sensor readings. On until turned off.
         switchSetting(getString(R.string.link_share), getString(R.string.link_explain), LinkShare.on(this)) { on -> LinkShare.setOn(this, on) }
-        line(getString(R.string.delete_protection_line), 13f, Ui.MUTED)
+        line(getString(R.string.delete_protection_line), 14f, Ui.MUTED)
         val guardRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         guardRow.addView(Ui.button(this, getString(R.string.delete_protection)) { DeleteGuard.openSettings(this) })
         // A number box still focused would save its old value over what Bring back puts back when the screen is rebuilt.
@@ -317,17 +328,46 @@ class TodayActivity : Activity() {
 
     private fun hourText(h: Int): String = Fmt.time(this, java.time.LocalDate.now().atTime(h, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
 
-    private fun numberSetting(label: String, value: Int, save: (Int) -> Unit) {
+    /** A list of the 24 hours, in the phone's own 12- or 24-hour style. */
+    private fun pickHour(title: String, current: Int, picked: (Int) -> Unit) {
+        val hours = Array<CharSequence>(24) { hourText(it) }
+        AlertDialog.Builder(this).setTitle(title)
+            .setSingleChoiceItems(hours, current) { dialog, hour -> dialog.dismiss(); picked(hour) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /**
+     * A number with its name beside it. [save] keeps the number and answers with what was really kept: a number
+     * outside what the setting allows is moved to the nearest one that is, and the box and a short message show it.
+     */
+    private fun numberSetting(label: String, value: Int, save: (Int) -> Int) {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
-        row.addView(Ui.text(this, 16f).apply { text = label }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val name = Ui.text(this, 16f).apply { text = label }
+        row.addView(name, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val keep = { box: EditText ->
+            val typed = box.text.toString().toIntOrNull()
+            if (typed != null) {
+                val kept = save(typed)
+                if (kept != typed) {
+                    box.setText(kept.toString())
+                    if (box.isAttachedToWindow) Toast.makeText(this, getString(R.string.number_nearest, label, number.format(kept)), Toast.LENGTH_LONG).show()
+                }
+            }
+        }
         val edit = EditText(this).apply {
+            id = View.generateViewId()
             setText(value.toString())
             inputType = InputType.TYPE_CLASS_NUMBER
             setTextColor(Ui.TEXT)
+            textSize = 16f
             minWidth = Ui.dp(this@TodayActivity, 96f)
-            setOnFocusChangeListener { v, has -> if (!has) (v as EditText).text.toString().toIntOrNull()?.let(save) }
-            setOnEditorActionListener { v, _, _ -> v.text.toString().toIntOrNull()?.let(save); v.clearFocus(); false }
+            minHeight = Ui.dp(this@TodayActivity, 48f)
+            setOnFocusChangeListener { v, has -> if (!has) keep(v as EditText) }
+            setOnEditorActionListener { v, _, _ -> keep(v as EditText); v.clearFocus(); false }
         }
+        // Screen readers read the name out with the box; a bare number box says nothing about what it is.
+        name.labelFor = edit.id
         row.addView(edit)
         column.addView(row, Ui.lp(top = Ui.dp(this, 8f)))
     }
@@ -345,9 +385,7 @@ class TodayActivity : Activity() {
     }
 
     private fun askNotifications() {
-        if (Build.VERSION.SDK_INT >= 33 && !Notes.canPost(this)) {
-            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQ_NOTES)
-        }
+        NoteAsk.ask(this)
     }
 
     /** Lets the person set the start and end of the last rest. */
@@ -398,7 +436,7 @@ class TodayActivity : Activity() {
                 else -> return
             }
         } catch (_: Exception) { false }
-        Toast.makeText(this, if (ok) R.string.backup_done else R.string.backup_failed, Toast.LENGTH_LONG).show()
+        Toast.makeText(this, if (ok) R.string.backup_saved else R.string.backup_failed, Toast.LENGTH_LONG).show()
         build()
     }
 
@@ -418,7 +456,7 @@ class TodayActivity : Activity() {
             currentFocus?.clearFocus()
             column.removeAllViews()
             val ok = try { Backup.read(store, bytes.inputStream()) } catch (_: Exception) { false }
-            Toast.makeText(this, if (ok) R.string.backup_done else R.string.backup_failed, Toast.LENGTH_LONG).show()
+            Toast.makeText(this, if (ok) R.string.backup_loaded else R.string.backup_failed, Toast.LENGTH_LONG).show()
             build()
         }
         if (store.prefs.all.isEmpty()) { load(); return }
@@ -433,6 +471,7 @@ class TodayActivity : Activity() {
     @Deprecated("Framework callback")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         build()
+        NoteAsk.result(this, requestCode)
         if (requestCode == REQ_HEART && HeartService.hasPermission(this)) connectStrap()
     }
 }

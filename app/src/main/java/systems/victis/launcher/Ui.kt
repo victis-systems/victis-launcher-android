@@ -23,6 +23,8 @@ object Ui {
     val CARD = Color.argb(0xB0, 0x10, 0x14, 0x18)
     val TRACK = Color.argb(0x40, 0xFF, 0xFF, 0xFF)
     val WARM = Color.rgb(0xF2, 0xA6, 0x5A)
+    /** About a third black, laid over the wallpaper behind the home screen's words. */
+    val SCRIM = Color.argb(0x59, 0x00, 0x00, 0x00)
 
     fun dp(context: Context, v: Float): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, context.resources.displayMetrics).toInt()
@@ -98,7 +100,7 @@ class BarsView(context: Context) : View(context) {
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Ui.MUTED
         textAlign = Paint.Align.CENTER
-        textSize = Ui.dp(context, 12f).toFloat()
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14f, context.resources.displayMetrics)
         typeface = context.resources.getFont(R.font.inter)
     }
     private val rect = RectF()

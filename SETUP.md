@@ -10,7 +10,7 @@ Everything is built and tested on the emulator before a phone is needed. These a
 2. **Make it your home screen.** Press Home, pick Victis Launcher, tap Always. Or tap **Make it my home screen** on the card at the top.
 3. **Count steps.** Tap **Count my steps** on the home screen card, then Allow for Physical activity.
 4. **GrapheneOS only: Sensors.** Settings > Apps > Victis Launcher > Permissions > Sensors > Allow. Bed mode needs it.
-5. **Notifications.** Allow them when you first tap Going to sleep.
+5. **Notifications.** When you first tap Going to sleep, it says why it needs them: tap **Continue**, then Allow.
 6. **Walk a few steps** and check the home screen count goes up. The emulator has no step counter, so that's the one check left for the phone.
 
 Everything else (floors, the smart alarm, bed mode starting on its own, heart-rate straps, the buzzing) is tested on the emulator with its virtual sensors, or with readings fed in where the emulator has no such sensor.

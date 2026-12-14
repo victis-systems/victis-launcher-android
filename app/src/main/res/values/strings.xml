@@ -6,7 +6,11 @@
     <string name="today">TODAY</string>
     <string name="steps_count">%1$s steps</string>
     <string name="steps_goal">of %1$s</string>
-    <string name="steps_goal_floors">of %1$s · %2$s</string>
+    <string name="steps_to_go">%1$s to go</string>
+    <string name="goal_reached">goal reached</string>
+    <string name="days_in_a_row">%1$d days in a row at your goal</string>
+    <string name="card_more">Your week, bed mode and settings ›</string>
+    <string name="next_alarm">Next alarm: %1$s</string>
     <plurals name="floors">
         <item quantity="one">%1$d floor</item>
         <item quantity="other">%1$d floors</item>
@@ -22,6 +26,10 @@
     <string name="bed_stop">I\'m up</string>
     <string name="all_apps">All apps</string>
     <string name="search_apps">Search apps</string>
+    <string name="search_none">No app found for \"%1$s\". Check the spelling, or try part of the name.</string>
+    <string name="close">Close</string>
+    <string name="pinned_done">%1$s is on your home screen</string>
+    <string name="unpinned_done">%1$s is off your home screen</string>
     <string name="favorites_empty">Press and hold an app in All apps to put it here.</string>
     <string name="work_app">%1$s (work)</string>
     <string name="setup_home">Make Victis Launcher your home screen so it can count your day.</string>
@@ -33,6 +41,8 @@
     <string name="menu_pin">Put on home screen</string>
     <string name="menu_unpin">Take off home screen</string>
     <string name="menu_move_up">Move up</string>
+    <string name="menu_move_down">Move down</string>
+    <string name="menu_move_top">Move to the top</string>
     <string name="menu_info">App info</string>
     <string name="menu_uninstall">Uninstall</string>
 
@@ -41,6 +51,13 @@
     <string name="distance">About %1$.1f km (%2$.1f miles)</string>
     <string name="active_minutes">%1$d minutes of brisk walking</string>
     <string name="week_avg">%1$s steps a day this week</string>
+    <string name="steps_to_go_goal">%1$s to go to your goal of %2$s</string>
+    <string name="goal_reached_today">You reached your goal today.</string>
+    <string name="chart_steps">Steps for the last 7 days, oldest first: %1$s</string>
+    <string name="chart_floors">Floors climbed for the last 7 days, oldest first: %1$s</string>
+    <string name="chart_rest">Rest for the last 7 days, oldest first: %1$s</string>
+    <string name="chart_night">Picture of the night, minute by minute. The lines under it say the same in words.</string>
+    <string name="number_nearest">%1$s: set to %2$s, the nearest it can be.</string>
     <string name="rest">REST</string>
     <string name="rest_estimated">Worked out from when your screen was off. Fix it if it\'s wrong.</string>
     <string name="rest_you_set">You set these times.</string>
@@ -73,7 +90,8 @@
     <string name="link_explain">Other Victis apps on this phone, like Victis Analyze, can read your steps, floors, rest, bed mode nights and strap workouts, so you don\'t have to save a backup and open it there. It stays on this phone and nothing goes online. Apps that aren\'t from Victis can\'t read it. Your home screen apps and settings are never shared.</string>
     <string name="backup_save">Save a backup</string>
     <string name="backup_load">Load a backup</string>
-    <string name="backup_done">Done</string>
+    <string name="backup_saved">Backup saved.</string>
+    <string name="backup_loaded">Backup loaded.</string>
     <string name="backup_failed">That didn\'t work. Is it a Victis Launcher backup file?</string>
     <string name="delete_protection_line">Delete protection: an optional PIN before anything is deleted, and Recently deleted keeps what you delete for 30 days, on this phone only.</string>
     <string name="delete_protection">Delete protection</string>
@@ -84,6 +102,11 @@
     <string name="sensors_hint">On GrapheneOS, bed mode needs the Sensors permission: Settings, Apps, Victis Launcher, Permissions, Sensors.</string>
 
     <!-- Notifications -->
+    <string name="notes_why">Bed mode, all-day counting, workouts and the smart alarm each show a notification while they are on, and move reminders come as one. Android will ask you next if Victis Launcher may show notifications.</string>
+    <string name="notes_continue">Continue</string>
+    <string name="not_now">Not now</string>
+    <string name="notes_blocked">Notifications are off for Victis Launcher, and Android won\'t ask again. You can turn them on in your phone\'s settings.</string>
+    <string name="open_settings">Open settings</string>
     <string name="ch_counting">Counting steps all day</string>
     <string name="ch_bed">Bed mode</string>
     <string name="ch_move">Move reminders</string>
