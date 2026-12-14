@@ -21,14 +21,28 @@ sh() { adb shell "$@" | tr -d '\r'; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
 ui() { sleep "${1:-2}"; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml | tr -d '\r'; }
 has() { grep -q -- "$2" <<<"$1"; }
+# Top edge of the phone's navigation bar (the screen's height when there is none).
+nav_top() {
+  local t
+  t=$(sh dumpsys window | grep -o 'type=navigationBars frame=\[[0-9]*,[0-9]*\]' | head -1 | grep -o '[0-9]*\]$' | tr -d ']')
+  [ -z "$t" ] && { t=$(sh wm size | grep -o '[0-9]*x[0-9]*' | tail -1); t=${t#*x}; }
+  echo "$t"
+}
 # Taps the centre of the first view whose text is exactly $1.
+# The screens draw behind the navigation bar, so a view at the very bottom can sit under the bar's buttons, where
+# a tap would press Home instead. Such a view is first scrolled up clear of the bar, as a person would.
 tap_text() {
-  local xml b
-  xml=$(ui 1)
-  b=$(grep -o "text=\"$1\"[^>]*bounds=\"\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]\"" <<<"$xml" | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]')
-  [ -z "$b" ] && return 1
-  read -r x1 y1 x2 y2 < <(tr -s '[],' ' ' <<<"$b")
-  adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); return 0
+  local xml b nav
+  nav=$(nav_top)
+  for _ in 1 2 3 4; do
+    xml=$(ui 1)
+    b=$(grep -o "text=\"$1\"[^>]*bounds=\"\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]\"" <<<"$xml" | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]')
+    [ -z "$b" ] && return 1
+    read -r x1 y1 x2 y2 < <(tr -s '[],' ' ' <<<"$b")
+    [ $(((y1 + y2) / 2)) -lt "$nav" ] && { adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); return 0; }
+    adb shell input swipe $(((x1 + x2) / 2)) $((nav - 300)) $(((x1 + x2) / 2)) $((nav - 900)) 1200
+  done
+  return 1
 }
 # On a failure, show what was on screen, so a CI log is enough to see why.
 seen() { echo "      on screen: $(grep -o 'text="[^"]*"' <<<"$1" | grep -v 'text=""' | cut -d'"' -f2 | head -40 | paste -sd'|')"; }
